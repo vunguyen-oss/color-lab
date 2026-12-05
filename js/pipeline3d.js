@@ -1,38 +1,52 @@
-/* Color Lab — 3D Interactive Pipeline Viewport (Three.js + OrbitControls) */
+/* Color Lab — 3D Physical-to-Digital Pipeline Diorama (Three.js + OrbitControls) */
 (function (root) {
   'use strict';
   var CL = root.CL = root.CL || {};
 
-  // Fixed spatial layout across 3 domain tiers:
-  //   Scene-referred (green, elevated y ~ +0.85..+1.55)
-  //   Storage / transport dip (amber, recessed y = -1.35)
-  //   Display-referred (cyan, output deck y = -0.35..-1.05)
+  // 3 physical zones along X:
+  //   Zone 1 (On Set & Exploded Camera): slots 0..1
+  //   Zone 2 (Inside the Machine / Compute Bay): slots 2..8
+  //   Zone 3 (Grading Suite Monitor): slot 9
   var SLOT_POSITIONS = [
-    [-9.9,  1.45,  1.10], // 0: Scene light
-    [-7.7,  1.25,  0.65], // 1: Sensor
-    [-5.4, -1.35, -1.45], // 2: Log encode (storage dip)
-    [-3.1, -1.35, -1.55], // 3: File (storage dip)
-    [-0.8,  0.85, -0.35], // 4: IDT (climb back up)
-    [ 1.5,  1.55,  0.45], // 5: ACEScg (working plateau)
-    [ 3.8,  1.45,  1.05], // 6: Comp / grade
-    [ 6.1, -0.35,  0.15], // 7: RRT (scene -> display drop)
-    [ 8.4, -1.05, -0.55], // 8: ODT
-    [10.7, -1.05, -1.10]  // 9: Display
+    [-11.5, -0.55,  0.30], // 0: 01 Scene light (On Set)
+    [ -7.5, -0.45,  0.15], // 1: 02 Sensor (Exploded Camera)
+    [ -3.9, -0.68, -0.35], // 2: 03 Log encode (ISP + log ribbon)
+    [ -1.5, -0.68, -0.45], // 3: 04 File (CFexpress/SSD)
+    [  0.9, -0.58,  0.10], // 4: 05 IDT (Matrix prism gate)
+    [  3.3, -0.48,  0.32], // 5: 06 ACEScg (3D RGB gamut lattice)
+    [  5.7, -0.58,  0.42], // 6: 07 Comp / grade (3 trackballs + ACEScct loop)
+    [  8.0, -0.62,  0.00], // 7: 08 RRT (3D S-curve chute)
+    [ 10.3, -0.65, -0.22], // 8: 09 ODT (3-way display splitter)
+    [ 13.4, -0.42, -0.10]  // 9: 10 Display (Studio reference monitor)
   ];
+
+  // Tailored close-up framing per stage (offset from object center + look offset)
+  var STAGE_CAMERA = {
+    scene:   { offset: [-0.85, 1.50, 3.85], look: [ 0.00,  0.15,  0.00] },
+    sensor:  { offset: [-0.45, 1.10, 3.25], look: [-0.05,  0.05,  0.00] },
+    log:     { offset: [ 0.25, 1.30, 2.95], look: [ 0.00,  0.18,  0.00] },
+    file:    { offset: [ 0.50, 1.25, 2.75], look: [ 0.00,  0.04,  0.00] },
+    idt:     { offset: [ 0.20, 1.20, 3.05], look: [ 0.00,  0.12,  0.00] },
+    working: { offset: [ 0.75, 1.40, 3.25], look: [ 0.00,  0.15,  0.00] },
+    grade:   { offset: [ 0.35, 1.45, 3.05], look: [ 0.00,  0.10,  0.00] },
+    rrt:     { offset: [ 0.25, 1.25, 3.15], look: [ 0.00,  0.12,  0.00] },
+    odt:     { offset: [ 0.55, 1.35, 3.75], look: [ 0.35, -0.05,  0.00] },
+    display: { offset: [-1.15, 0.55, 2.65], look: [ 0.00,  0.18,  0.00] }
+  };
+
+  var CAMERA_PRESETS = {
+    full:    { pos: [-1.8, 5.2, 16.4], target: [0.9, -0.55, 0.0] },
+    scene:   { pos: [-6.8, 2.8,  8.6], target: [-6.6, -0.45, 0.1] },
+    display: { pos: [10.4, 2.2,  7.4], target: [11.6, -0.50, -0.15] }
+  };
 
   var SIDE_COLORS = {
     scene:   0x57d9a3,
     storage: 0xffb454,
     display: 0x4cc2ff,
-    empty:   0x2b4050,
+    empty:   0x2e4556,
     warn:    0xff6b6b,
     select:  0xe9f1f8
-  };
-
-  var CAMERA_PRESETS = {
-    full:    { pos: [0.35, 5.1, 13.6], target: [0.35, 0.05, -0.1] },
-    scene:   { pos: [-2.8, 4.0, 10.2], target: [-2.6, 0.25, -0.1] },
-    display: { pos: [7.6, 2.7, 8.6],   target: [8.0, -0.75, -0.45] }
   };
 
   function makeGlowTexture(THREE) {
@@ -42,8 +56,8 @@
     var ctx = canvas.getContext('2d');
     var g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    g.addColorStop(0.25, 'rgba(255, 255, 255, 0.72)');
-    g.addColorStop(0.6, 'rgba(255, 255, 255, 0.18)');
+    g.addColorStop(0.28, 'rgba(255, 255, 255, 0.7)');
+    g.addColorStop(0.62, 'rgba(255, 255, 255, 0.16)');
     g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
@@ -52,13 +66,87 @@
     return tex;
   }
 
-  function rgbToPreviewColor(THREE, rgb, domain, tf) {
+  function makeColorCheckerTexture(THREE) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 64;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#14181d';
+    ctx.fillRect(0, 0, 96, 64);
+    var patches = [
+      '#735244', '#c29682', '#627a9d', '#576c43', '#8580b1', '#67bdaa',
+      '#d67e2c', '#505ba6', '#c15a63', '#5e3c6c', '#9dbc40', '#e0a32e',
+      '#383d96', '#469449', '#af363c', '#e7c71f', '#bb5695', '#0885a1',
+      '#f3f3f2', '#c8c8c8', '#a0a0a0', '#7a7a79', '#555555', '#343434'
+    ];
+    var pw = 14, ph = 14, gap = 2;
+    for (var r = 0; r < 4; r++) {
+      for (var c = 0; c < 6; c++) {
+        ctx.fillStyle = patches[r * 6 + c];
+        ctx.fillRect(2 + c * (pw + gap), 2 + r * (ph + gap), pw, ph);
+      }
+    }
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeBayerTexture(THREE) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    var ctx = canvas.getContext('2d');
+    var cell = 8;
+    for (var y = 0; y < 8; y++) {
+      for (var x = 0; x < 8; x++) {
+        var r = (x % 2 === 0 && y % 2 === 0);
+        var b = (x % 2 === 1 && y % 2 === 1);
+        ctx.fillStyle = r ? '#ff4a4a' : b ? '#4aa3ff' : '#4be38a';
+        ctx.fillRect(x * cell, y * cell, cell - 1, cell - 1);
+        ctx.fillStyle = '#090e13';
+        ctx.fillRect(x * cell + cell - 1, y * cell, 1, cell);
+        ctx.fillRect(x * cell, y * cell + cell - 1, cell, 1);
+      }
+    }
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeDriveDecalTexture(THREE) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#18212a';
+    ctx.fillRect(0, 0, 128, 64);
+    ctx.fillStyle = '#ffb454';
+    ctx.fillRect(0, 0, 128, 11);
+    ctx.fillStyle = '#0b1015';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText('CFexpress · LOGC3', 6, 8);
+    ctx.fillStyle = '#8fa2b3';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('10-BIT RAW', 10, 34);
+    ctx.fillStyle = '#5c6f80';
+    ctx.font = '9px monospace';
+    ctx.fillText('0..1023 CODE', 10, 50);
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function rgbToPreviewColor(THREE, rgb, tf) {
     var C = CL.color;
     var r = rgb[0], g = rgb[1], b = rgb[2];
     if (tf === 'linear') {
-      // Visualise linear intensity on an sRGB screen with gentle highlight compression
       var m = Math.max(r, g, b, 0);
-      var scale = m > 1 ? (1 + Math.log1p(m - 1) * 0.22) / m : 1;
+      var scale = m > 1 ? (1 + Math.log1p(m - 1) * 0.25) / m : 1;
       r = C.srgb.encode(C.clamp(r * scale, 0, 1));
       g = C.srgb.encode(C.clamp(g * scale, 0, 1));
       b = C.srgb.encode(C.clamp(b * scale, 0, 1));
@@ -70,50 +158,699 @@
     return new THREE.Color(r, g, b);
   }
 
-  function createTierDeck(THREE, x, y, z, w, d, colorHex) {
-    var group = new THREE.Group();
-    group.position.set(x, y, z);
+  function buildCurveRibbon(THREE, points, width, thickness) {
+    var curve = new THREE.CatmullRomCurve3(points);
+    var segs = 28;
+    var positions = [];
+    var indices = [];
+    var hw = width * 0.5;
+    var ht = thickness * 0.5;
 
-    var slabGeo = new THREE.BoxGeometry(w, 0.08, d);
-    var slabMat = new THREE.MeshStandardMaterial({
-      color: 0x0b1117,
-      roughness: 0.7,
-      metalness: 0.2,
-      transparent: true,
-      opacity: 0.72
-    });
-    var slab = new THREE.Mesh(slabGeo, slabMat);
-    group.add(slab);
-
-    var edgeGeo = new THREE.EdgesGeometry(slabGeo);
-    var edgeMat = new THREE.LineBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.36
-    });
-    group.add(new THREE.LineSegments(edgeGeo, edgeMat));
-
-    // Subtle deck grid lines
-    var pts = [];
-    var step = 0.75;
-    var hw = w * 0.5, hd = d * 0.5;
-    for (var gx = -hw + step; gx < hw - 0.01; gx += step) {
-      pts.push(new THREE.Vector3(gx, 0.045, -hd), new THREE.Vector3(gx, 0.045, hd));
+    for (var i = 0; i <= segs; i++) {
+      var u = i / segs;
+      var p = curve.getPoint(u);
+      positions.push(
+        p.x, p.y + ht, p.z - hw,
+        p.x, p.y + ht, p.z + hw,
+        p.x, p.y - ht, p.z - hw,
+        p.x, p.y - ht, p.z + hw
+      );
+      if (i < segs) {
+        var b = i * 4;
+        var n = (i + 1) * 4;
+        // Top, bottom, front, back
+        indices.push(b, b + 1, n + 1, b, n + 1, n);
+        indices.push(b + 2, n + 3, b + 3, b + 2, n + 2, n + 3);
+        indices.push(b + 1, b + 3, n + 3, b + 1, n + 3, n + 1);
+        indices.push(b, n + 2, b + 2, b, n, n + 2);
+      }
     }
-    for (var gz = -hd + step; gz < hd - 0.01; gz += step) {
-      pts.push(new THREE.Vector3(-hw, 0.045, gz), new THREE.Vector3(hw, 0.045, gz));
-    }
-    if (pts.length) {
-      var gridGeo = new THREE.BufferGeometry().setFromPoints(pts);
-      var gridMat = new THREE.LineBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.11
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Builds the 3 physical zone platforms on a sleek dark studio stage
+  function buildStudioZones(THREE, scene) {
+    // Matte studio floor
+    var floorGeo = new THREE.PlaneGeometry(54, 30);
+    floorGeo.rotateX(-Math.PI / 2);
+    var floorMat = new THREE.MeshStandardMaterial({
+      color: 0x070b0f,
+      roughness: 0.92,
+      metalness: 0.08
+    });
+    var floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.position.set(1.0, -1.66, 0);
+    scene.add(floor);
+
+    function makeDeck(x, z, w, d, rimHex, surfaceHex) {
+      var g = new THREE.Group();
+      g.position.set(x, -1.52, z);
+      var slabGeo = new THREE.BoxGeometry(w, 0.24, d);
+      var slabMat = new THREE.MeshStandardMaterial({
+        color: surfaceHex || 0x0d131a,
+        roughness: 0.65,
+        metalness: 0.35
       });
-      group.add(new THREE.LineSegments(gridGeo, gridMat));
+      g.add(new THREE.Mesh(slabGeo, slabMat));
+
+      var trimGeo = new THREE.BoxGeometry(w + 0.04, 0.035, d + 0.04);
+      var trimMat = new THREE.MeshBasicMaterial({
+        color: rimHex,
+        transparent: true,
+        opacity: 0.42
+      });
+      var trim = new THREE.Mesh(trimGeo, trimMat);
+      trim.position.y = 0.11;
+      g.add(trim);
+      return g;
     }
 
-    return group;
+    // Zone 1: Soundstage floor (On Set + Exploded Camera)
+    var zone1 = makeDeck(-9.5, 0.22, 8.2, 5.2, 0x57d9a3, 0x0e151a);
+    // Subtle studio stage cross marks
+    var markMat = new THREE.MeshBasicMaterial({ color: 0x263c46, transparent: true, opacity: 0.55 });
+    var mark1 = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.01, 32), markMat);
+    mark1.rotation.x = -Math.PI / 2;
+    mark1.position.set(-2.0, 0.132, 0.08);
+    zone1.add(mark1);
+    scene.add(zone1);
+
+    // Zone 2: Inside the Machine / Compute Bay chassis
+    var zone2 = makeDeck(3.2, -0.05, 16.4, 5.4, 0x2f5368, 0x0b1118);
+    // Machined PCB / bus trace lines across the compute deck
+    var tracePts = [
+      new THREE.Vector3(-7.6, 0.135, -0.35), new THREE.Vector3(-4.7, 0.135, -0.45),
+      new THREE.Vector3(-4.7, 0.135, -0.45), new THREE.Vector3(-2.3, 0.135,  0.10),
+      new THREE.Vector3(-2.3, 0.135,  0.10), new THREE.Vector3( 2.5, 0.135,  0.38),
+      new THREE.Vector3( 2.5, 0.135,  0.38), new THREE.Vector3( 4.8, 0.135,  0.00),
+      new THREE.Vector3( 4.8, 0.135,  0.00), new THREE.Vector3( 7.1, 0.135, -0.22),
+      new THREE.Vector3(-7.6, 0.135,  1.25), new THREE.Vector3( 7.4, 0.135,  1.25),
+      new THREE.Vector3(-7.6, 0.135, -1.45), new THREE.Vector3( 7.4, 0.135, -1.45)
+    ];
+    var traceGeo = new THREE.BufferGeometry().setFromPoints(tracePts);
+    zone2.add(new THREE.LineSegments(traceGeo, new THREE.LineBasicMaterial({
+      color: 0x264457,
+      transparent: true,
+      opacity: 0.65
+    })));
+    // Subtle colored rail bars marking sub-stages inside compute bay
+    var storageRail = new THREE.Mesh(
+      new THREE.BoxGeometry(4.6, 0.03, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0xffb454, transparent: true, opacity: 0.65 })
+    );
+    storageRail.position.set(-5.9, 0.135, 2.52);
+    zone2.add(storageRail);
+    var acesRail = new THREE.Mesh(
+      new THREE.BoxGeometry(6.6, 0.03, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0x57d9a3, transparent: true, opacity: 0.65 })
+    );
+    acesRail.position.set(0.1, 0.135, 2.52);
+    zone2.add(acesRail);
+    var outRail = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.03, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0x4cc2ff, transparent: true, opacity: 0.65 })
+    );
+    outRail.position.set(5.9, 0.135, 2.52);
+    zone2.add(outRail);
+    scene.add(zone2);
+
+    // Zone 3: Grading Suite Monitor Desk
+    var zone3 = makeDeck(13.4, -0.10, 3.6, 4.4, 0x4cc2ff, 0x101720);
+    scene.add(zone3);
+  }
+
+  // Bespoke 3D model factory for each of the 10 stages
+  function createStageModel(THREE, stageId, shared, isHolo) {
+    var rootGroup = new THREE.Group();
+    var dynamic = {};
+
+    function matStd(opts) {
+      if (isHolo) {
+        return new THREE.MeshBasicMaterial({
+          color: 0x4cc2ff,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.18,
+          depthWrite: false
+        });
+      }
+      return new THREE.MeshStandardMaterial(opts);
+    }
+
+    function matTrans(opts) {
+      if (isHolo) {
+        return new THREE.MeshBasicMaterial({
+          color: 0x3b637c,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.12,
+          depthWrite: false
+        });
+      }
+      return new THREE.MeshStandardMaterial(opts);
+    }
+
+    var darkMetal = matStd({ color: 0x17212b, roughness: 0.35, metalness: 0.72 });
+    var midMetal = matStd({ color: 0x263544, roughness: 0.32, metalness: 0.65 });
+
+    if (stageId === 'scene') {
+      // 01 Scene Light: Key light fixture + volumetric beam cone + gray sphere + ColorChecker + bright window
+      var lightRig = new THREE.Group();
+      lightRig.position.set(-0.85, 1.32, -0.55);
+      lightRig.lookAt(0.35, -0.25, 0.2);
+      var lampBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.32, 16), darkMetal);
+      lampBody.rotation.x = Math.PI / 2;
+      lightRig.add(lampBody);
+      var keyBulbMat = isHolo
+        ? matTrans()
+        : new THREE.MeshBasicMaterial({ color: 0xfff0cc });
+      var keyBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), keyBulbMat);
+      keyBulb.position.z = 0.18;
+      lightRig.add(keyBulb);
+
+      if (!isHolo) {
+        var coneMat = new THREE.MeshBasicMaterial({
+          color: 0xffdf9e,
+          transparent: true,
+          opacity: 0.13,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        var coneGeo = new THREE.ConeGeometry(0.88, 2.25, 24, 1, true);
+        coneGeo.translate(0, -1.125, 0);
+        coneGeo.rotateX(-Math.PI / 2);
+        var cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.position.z = 0.18;
+        lightRig.add(cone);
+        dynamic.coneMat = coneMat;
+        dynamic.bulbMat = keyBulbMat;
+      }
+      rootGroup.add(lightRig);
+
+      // Stand + 18% gray calibration sphere
+      var stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 0.45, 14), darkMetal);
+      stand.position.set(0.25, -0.56, 0.25);
+      rootGroup.add(stand);
+      var graySphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 24, 24),
+        matStd({ color: 0x77797c, roughness: 0.52, metalness: 0.08 })
+      );
+      graySphere.position.set(0.25, -0.12, 0.25);
+      rootGroup.add(graySphere);
+
+      // ColorChecker card beside sphere
+      var cardMat = isHolo ? matStd() : new THREE.MeshStandardMaterial({
+        map: shared.checkerTex,
+        roughness: 0.6,
+        metalness: 0.05
+      });
+      var card = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.34, 0.04), cardMat);
+      card.position.set(0.62, -0.45, -0.22);
+      card.rotation.y = -0.35;
+      card.rotation.x = -0.15;
+      rootGroup.add(card);
+
+      // Practical bright window frame behind set
+      var winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.56), darkMetal);
+      winFrame.position.set(-0.22, -0.18, -0.78);
+      winFrame.rotation.y = 0.35;
+      var winGlowMat = isHolo ? matTrans() : new THREE.MeshBasicMaterial({ color: 0xffe8bf });
+      var winPane = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.58, 0.42), winGlowMat);
+      winFrame.add(winPane);
+      rootGroup.add(winFrame);
+      dynamic.winGlowMat = winGlowMat;
+
+      // Subtle bounced rays toward camera
+      if (!isHolo) {
+        var rayPts = [
+          new THREE.Vector3(0.45, -0.05, 0.25), new THREE.Vector3(2.2, 0.05, -0.1),
+          new THREE.Vector3(0.60, -0.22, -0.15), new THREE.Vector3(2.2, -0.05, -0.18),
+          new THREE.Vector3(0.00, -0.15, -0.60), new THREE.Vector3(2.2, 0.00, -0.22)
+        ];
+        var rayGeo = new THREE.BufferGeometry().setFromPoints(rayPts);
+        var rayMat = new THREE.LineBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.42 });
+        rootGroup.add(new THREE.LineSegments(rayGeo, rayMat));
+        dynamic.rayMat = rayMat;
+      }
+
+    } else if (stageId === 'sensor') {
+      // 02 Sensor: Exploded cutaway cinema camera — matte box rails, 3 curved lens elements, converging rays, RGGB Bayer die
+      var railTop = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.95, 10), midMetal);
+      railTop.rotation.z = Math.PI / 2;
+      railTop.position.set(-0.1, -0.62, 0.48);
+      rootGroup.add(railTop);
+      var railBot = railTop.clone();
+      railBot.position.z = -0.48;
+      rootGroup.add(railBot);
+
+      // Cutaway lens barrel (open top/front half-rings so internal elements are clearly visible)
+      [-0.88, -0.42, 0.05].forEach(function (lx, idx) {
+        var ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.46 - idx * 0.04, 0.035, 10, 28, Math.PI * 1.45),
+          midMetal
+        );
+        ring.rotation.y = Math.PI / 2;
+        ring.rotation.x = Math.PI * 0.25;
+        ring.position.x = lx;
+        rootGroup.add(ring);
+      });
+
+      // 3 Curved Optical Glass Lens Elements (LatheGeometry biconvex profiles)
+      var glassMat = isHolo ? matTrans() : new THREE.MeshPhysicalMaterial({
+        color: 0x7fd8ff,
+        emissive: 0x10384e,
+        emissiveIntensity: 0.25,
+        roughness: 0.08,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.46,
+        transmission: 0.35
+      });
+      [-0.86, -0.42, 0.04].forEach(function (lx, idx) {
+        var r = 0.42 - idx * 0.04;
+        var pts = [];
+        for (var k = 0; k <= 10; k++) {
+          var t = (k / 10) * Math.PI - Math.PI / 2;
+          pts.push(new THREE.Vector2(Math.cos(t) * r, Math.sin(t) * 0.075));
+        }
+        var lensGeo = new THREE.LatheGeometry(pts, 24);
+        lensGeo.rotateZ(Math.PI / 2);
+        var lens = new THREE.Mesh(lensGeo, glassMat);
+        lens.position.x = lx;
+        rootGroup.add(lens);
+      });
+
+      // Converging light ray cone inside cutaway barrel (wide at front -X lens -> narrow at +X Bayer sensor)
+      if (!isHolo) {
+        var focusConeGeo = new THREE.CylinderGeometry(0.40, 0.14, 1.35, 20, 1, true);
+        focusConeGeo.rotateZ(Math.PI / 2);
+        var focusMat = new THREE.MeshBasicMaterial({
+          color: 0xffe29a,
+          transparent: true,
+          opacity: 0.16,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        var focusCone = new THREE.Mesh(focusConeGeo, focusMat);
+        focusCone.position.x = -0.18;
+        rootGroup.add(focusCone);
+        dynamic.focusMat = focusMat;
+      }
+
+      // Camera body rear cutaway frame + silicon sensor wafer + Bayer CFA mosaic
+      var bodyFrame = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.02, 1.08), darkMetal);
+      bodyFrame.position.set(0.68, -0.05, 0);
+      rootGroup.add(bodyFrame);
+
+      var wafer = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.72, 0.76),
+        matStd({ color: 0x1b2733, roughness: 0.2, metalness: 0.85 })
+      );
+      wafer.position.set(0.51, -0.02, 0);
+      rootGroup.add(wafer);
+
+      var bayerMat = isHolo ? matStd() : new THREE.MeshStandardMaterial({
+        map: shared.bayerTex,
+        emissive: 0x16222c,
+        emissiveMap: shared.bayerTex,
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+        metalness: 0.3
+      });
+      var bayerMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), bayerMat);
+      bayerMesh.rotation.y = -Math.PI / 2;
+      bayerMesh.position.set(0.475, -0.02, 0);
+      rootGroup.add(bayerMesh);
+
+    } else if (stageId === 'log') {
+      // 03 Log Encode: ISP silicon package with metallic pins + 3D Log curve ribbon + linear->log compression bars
+      var chip = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 1.04), darkMetal);
+      chip.position.y = -0.62;
+      rootGroup.add(chip);
+      var dieCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.06, 0.62),
+        matStd({ color: 0x2f4150, roughness: 0.22, metalness: 0.85 })
+      );
+      dieCap.position.y = -0.52;
+      rootGroup.add(dieCap);
+
+      // Gold IC legs on front & back
+      var pinMat = matStd({ color: 0xe6a84c, roughness: 0.3, metalness: 0.9 });
+      for (var p = -2; p <= 2; p++) {
+        var pinF = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.12), pinMat);
+        pinF.position.set(p * 0.22, -0.66, 0.56);
+        rootGroup.add(pinF);
+        var pinB = pinF.clone();
+        pinB.position.z = -0.56;
+        rootGroup.add(pinB);
+      }
+
+      // 3D LogC3 curve ribbon rising above the chip
+      var logPts = [];
+      for (var k = 0; k <= 14; k++) {
+        var t = k / 14;
+        var yVal = CL.color.logc3.encode(t * 16.0);
+        logPts.push(new THREE.Vector3(-0.55 + t * 1.15, -0.45 + yVal * 0.92, -0.14));
+      }
+      var ribbonMat = matStd({
+        color: 0xffb454,
+        emissive: 0xff9b2f,
+        emissiveIntensity: 0.55,
+        roughness: 0.3,
+        metalness: 0.2
+      });
+      rootGroup.add(new THREE.Mesh(buildCurveRibbon(THREE, logPts, 0.24, 0.045), ribbonMat));
+      dynamic.accentMat = ribbonMat;
+
+      // Miniature compression bars (tall linear in -> compact log out)
+      var barMat = matStd({ color: 0x57d9a3, emissive: 0x57d9a3, emissiveIntensity: 0.4 });
+      [0.18, 0.52, 0.95].forEach(function (h, i) {
+        var inBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), barMat);
+        inBar.position.set(-0.46 + i * 0.12, -0.46 + h * 0.5, 0.28);
+        rootGroup.add(inBar);
+      });
+      var outBarMat = matStd({ color: 0xffb454, emissive: 0xffb454, emissiveIntensity: 0.5 });
+      [0.24, 0.34, 0.42].forEach(function (h, i) {
+        var outBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), outBarMat);
+        outBar.position.set(0.16 + i * 0.12, -0.46 + h * 0.5, 0.28);
+        rootGroup.add(outBar);
+      });
+
+    } else if (stageId === 'file') {
+      // 04 File: Sleek CFexpress / SSD drive module + gold pins + status LED + 10-bit data bricks
+      var bay = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 1.06), darkMetal);
+      bay.position.y = -0.66;
+      rootGroup.add(bay);
+
+      var ssdBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.72), midMetal);
+      ssdBody.position.set(0, -0.46, 0);
+      rootGroup.add(ssdBody);
+
+      var labelMat = isHolo ? matStd() : new THREE.MeshStandardMaterial({
+        map: shared.driveTex,
+        roughness: 0.4,
+        metalness: 0.25
+      });
+      var driveTop = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.52), labelMat);
+      driveTop.rotation.x = -Math.PI / 2;
+      driveTop.position.set(0, -0.345, 0);
+      rootGroup.add(driveTop);
+
+      // Gold edge connectors
+      var goldMat = matStd({ color: 0xffc857, roughness: 0.25, metalness: 0.92 });
+      for (var c = -2; c <= 2; c++) {
+        var contact = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.04, 0.07), goldMat);
+        contact.position.set(-0.49, -0.48, c * 0.11);
+        rootGroup.add(contact);
+      }
+
+      // Status LED
+      var ledMat = isHolo ? matTrans() : new THREE.MeshBasicMaterial({ color: 0xffb454 });
+      var led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), ledMat);
+      led.position.set(0.38, -0.35, 0.28);
+      rootGroup.add(led);
+      dynamic.ledMat = ledMat;
+
+      // 3 stacked glowing 10-bit code blocks sliding in
+      if (!isHolo) {
+        var packetMat = new THREE.MeshStandardMaterial({
+          color: 0xffb454,
+          emissive: 0xff9b2f,
+          emissiveIntensity: 0.7,
+          roughness: 0.25
+        });
+        for (var b = 0; b < 3; b++) {
+          var pkt = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.16), packetMat);
+          pkt.position.set(-0.22 + b * 0.22, -0.22 + b * 0.07, -0.18);
+          rootGroup.add(pkt);
+        }
+        dynamic.accentMat = packetMat;
+      }
+
+    } else if (stageId === 'idt') {
+      // 05 IDT: 3D triangular matrix prism + input/output aperture frames expanding amber -> green
+      var plinth = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 1.05), darkMetal);
+      plinth.position.y = -0.66;
+      rootGroup.add(plinth);
+
+      var inGate = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 10, 20), midMetal);
+      inGate.rotation.y = Math.PI / 2;
+      inGate.position.set(-0.46, -0.12, 0);
+      rootGroup.add(inGate);
+
+      var outGate = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 10, 24), midMetal);
+      outGate.rotation.y = Math.PI / 2;
+      outGate.position.set(0.46, -0.06, 0);
+      rootGroup.add(outGate);
+
+      var prismMat = isHolo ? matTrans() : new THREE.MeshPhysicalMaterial({
+        color: 0x6ef0b8,
+        emissive: 0x227755,
+        emissiveIntensity: 0.45,
+        roughness: 0.12,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.72
+      });
+      var prism = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.78, 3), prismMat);
+      prism.rotation.y = Math.PI / 6;
+      prism.position.set(0, -0.14, 0);
+      rootGroup.add(prism);
+      dynamic.accentMat = prismMat;
+
+      if (!isHolo) {
+        var beamGeo = new THREE.CylinderGeometry(0.32, 0.14, 0.92, 16, 1, true);
+        beamGeo.rotateZ(-Math.PI / 2);
+        var beamMat = new THREE.MeshBasicMaterial({
+          color: 0x57d9a3,
+          transparent: true,
+          opacity: 0.25,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        var beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.position.set(0.06, -0.10, 0);
+        rootGroup.add(beam);
+        dynamic.beamMat = beamMat;
+      }
+
+    } else if (stageId === 'working') {
+      // 06 ACEScg: 3D RGB gamut wireframe volume + colored R/G/B axis vectors + live floating probe sphere
+      var socket = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.76, 0.14, 24), darkMetal);
+      socket.position.y = -0.68;
+      rootGroup.add(socket);
+
+      var cubeGroup = new THREE.Group();
+      cubeGroup.position.y = -0.05;
+      cubeGroup.rotation.set(0.22, -0.45, 0.12);
+
+      var boxGeo = new THREE.BoxGeometry(0.88, 0.88, 0.88);
+      var wireMat = new THREE.LineBasicMaterial({
+        color: isHolo ? 0x4cc2ff : 0x57d9a3,
+        transparent: true,
+        opacity: isHolo ? 0.24 : 0.75
+      });
+      cubeGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), wireMat));
+      dynamic.wireMat = wireMat;
+
+      if (!isHolo) {
+        var volMesh = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({
+          color: 0x57d9a3,
+          transparent: true,
+          opacity: 0.08,
+          depthWrite: false
+        }));
+        cubeGroup.add(volMesh);
+
+        // Colored R / G / B primary axes from corner (-0.44, -0.44, -0.44)
+        var origin = new THREE.Vector3(-0.44, -0.44, -0.44);
+        [
+          { end: new THREE.Vector3(0.54, -0.44, -0.44), col: 0xff5a5a },
+          { end: new THREE.Vector3(-0.44, 0.54, -0.44), col: 0x57e39c },
+          { end: new THREE.Vector3(-0.44, -0.44, 0.54), col: 0x4cc2ff }
+        ].forEach(function (ax) {
+          var ag = new THREE.BufferGeometry().setFromPoints([origin, ax.end]);
+          cubeGroup.add(new THREE.Line(ag, new THREE.LineBasicMaterial({ color: ax.col })));
+        });
+
+        // Floating live probe sample sphere inside (or exceeding!) the 1.0 volume
+        var sampleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        var sampleSphere = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), sampleMat);
+        cubeGroup.add(sampleSphere);
+        dynamic.sampleSphere = sampleSphere;
+        dynamic.sampleMat = sampleMat;
+      }
+
+      rootGroup.add(cubeGroup);
+      dynamic.cubeGroup = cubeGroup;
+
+    } else if (stageId === 'grade') {
+      // 07 Comp / grade: 3D color-grading control surface (3 tilted trackball rings + spheres + ACEScct purple loop)
+      var deck = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.16, 0.92), darkMetal);
+      deck.position.y = -0.52;
+      deck.rotation.x = 0.24;
+      rootGroup.add(deck);
+
+      var ringColors = [0x4cc2ff, 0xd4e2ee, 0xffb454]; // Lift (shadows), Gamma (mids), Gain (highlights)
+      [-0.42, 0.0, 0.42].forEach(function (bx, idx) {
+        var well = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 10, 22), midMetal);
+        well.rotation.x = -Math.PI / 2 + 0.24;
+        well.position.set(bx, -0.41, 0.06);
+        rootGroup.add(well);
+
+        var ballMat = isHolo ? matTrans() : new THREE.MeshStandardMaterial({
+          color: ringColors[idx],
+          emissive: ringColors[idx],
+          emissiveIntensity: 0.3,
+          roughness: 0.18,
+          metalness: 0.35
+        });
+        var ball = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 18), ballMat);
+        ball.position.set(bx, -0.37, 0.05);
+        rootGroup.add(ball);
+      });
+
+      // Orbiting ACEScct purple log-grading round-trip loop above console
+      var cctMat = matStd({
+        color: 0xc792ea,
+        emissive: 0xc792ea,
+        emissiveIntensity: 0.6,
+        roughness: 0.25
+      });
+      var cctLoop = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.025, 10, 32, Math.PI * 1.55), cctMat);
+      cctLoop.position.set(0, 0.06, -0.05);
+      cctLoop.rotation.z = -Math.PI * 0.25;
+      rootGroup.add(cctLoop);
+      dynamic.accentMat = cctMat;
+
+    } else if (stageId === 'rrt') {
+      // 08 RRT: 3D filmic S-curve tone-mapping chute/ribbon + HDR spike compression visual
+      var base = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.14, 0.92), darkMetal);
+      base.position.y = -0.64;
+      rootGroup.add(base);
+
+      var sPts = [];
+      for (var s = 0; s <= 18; s++) {
+        var u = s / 18;
+        var lin = u * 8.0; // 0..8 stops/radiance
+        var fit = CL.color.hill.fit([lin, lin, lin])[0];
+        sPts.push(new THREE.Vector3(-0.56 + u * 1.14, -0.48 + fit * 0.86, 0));
+      }
+      var sMat = matStd({
+        color: 0x4cc2ff,
+        emissive: 0x2692cf,
+        emissiveIntensity: 0.55,
+        roughness: 0.22,
+        metalness: 0.25
+      });
+      rootGroup.add(new THREE.Mesh(buildCurveRibbon(THREE, sPts, 0.38, 0.05), sMat));
+      dynamic.accentMat = sMat;
+
+      // Support posts under shoulder & toe
+      var post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 10), midMetal);
+      post1.position.set(0.44, -0.26, 0);
+      rootGroup.add(post1);
+
+      if (!isHolo) {
+        // High incoming HDR bar on left vs rolled-off display bar on right
+        var inSpike = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.88, 0.09),
+          new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb454, emissiveIntensity: 0.6 })
+        );
+        inSpike.position.set(-0.52, -0.14, 0.32);
+        rootGroup.add(inSpike);
+
+        var outRoll = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.42, 0.09),
+          new THREE.MeshStandardMaterial({ color: 0x4cc2ff, emissive: 0x4cc2ff, emissiveIntensity: 0.6 })
+        );
+        outRoll.position.set(0.52, -0.37, 0.32);
+        rootGroup.add(outRoll);
+      }
+
+    } else if (stageId === 'odt') {
+      // 09 ODT: Output splitter manifold + 3-way gamut-mapping aperture
+      var baseManifold = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 1.06), darkMetal);
+      baseManifold.position.y = -0.64;
+      rootGroup.add(baseManifold);
+
+      var hubMat = matStd({
+        color: 0x4cc2ff,
+        emissive: 0x227fb0,
+        emissiveIntensity: 0.5,
+        roughness: 0.2,
+        metalness: 0.45
+      });
+      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.54, 6), hubMat);
+      hub.position.y = -0.28;
+      rootGroup.add(hub);
+      dynamic.accentMat = hubMat;
+
+      // 3 angled exit ports pointing toward sRGB (+X), DCI-P3 (-Z), Rec.2020 PQ (+Z)
+      [
+        { pos: [0.44, -0.24,  0.00], rot: [0, 0, Math.PI / 2], col: 0x4cc2ff },
+        { pos: [0.34, -0.14, -0.34], rot: [Math.PI / 4, 0, Math.PI / 2], col: 0xc792ea },
+        { pos: [0.34, -0.34,  0.34], rot: [-Math.PI / 4, 0, Math.PI / 2], col: 0x9ad0ff }
+      ].forEach(function (port) {
+        var pCollar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.16, 12),
+          isHolo ? midMetal : new THREE.MeshStandardMaterial({ color: port.col, emissive: port.col, emissiveIntensity: 0.45 })
+        );
+        pCollar.position.set(port.pos[0], port.pos[1], port.pos[2]);
+        pCollar.rotation.set(port.rot[0], port.rot[1], port.rot[2]);
+        rootGroup.add(pCollar);
+      });
+
+    } else if (stageId === 'display') {
+      // 10 Display: Studio reference monitor on weighted stand + bezel + LIVE CanvasTexture screen
+      var monGroup = new THREE.Group();
+      monGroup.rotation.y = -0.38;
+
+      var standBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.64), darkMetal);
+      standBase.position.y = -0.68;
+      monGroup.add(standBase);
+
+      var neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.12), midMetal);
+      neck.position.set(0, -0.40, -0.12);
+      monGroup.add(neck);
+
+      // Thin matte bezel chassis (16:9 widescreen)
+      var bezel = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.14, 0.10), darkMetal);
+      bezel.position.set(0, 0.10, 0);
+      monGroup.add(bezel);
+
+      // Calibration hood lip & status tally LED
+      var hoodTop = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.04, 0.22), midMetal);
+      hoodTop.position.set(0, 0.66, 0.06);
+      monGroup.add(hoodTop);
+
+      var tallyMat = isHolo ? matTrans() : new THREE.MeshBasicMaterial({ color: 0x57d9a3 });
+      var tally = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.03), tallyMat);
+      tally.position.set(0.76, -0.44, 0.055);
+      monGroup.add(tally);
+      dynamic.tallyMat = tallyMat;
+
+      // Live screen surface
+      var screenMat = isHolo ? matTrans() : new THREE.MeshBasicMaterial({
+        map: shared.monitorTex || null,
+        color: 0xffffff
+      });
+      var screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 1.00), screenMat);
+      screenMesh.position.set(0, 0.10, 0.055);
+      monGroup.add(screenMesh);
+      dynamic.screenMat = screenMat;
+
+      rootGroup.add(monGroup);
+    }
+
+    return { group: rootGroup, dynamic: dynamic };
   }
 
   function Pipeline3D(container, opts) {
@@ -132,19 +869,22 @@
     this.targetSlot = -1;
     this.hintSlot = -1;
     this.playing = false;
-    this.playProgress = 0; // 0..activeCount-1
     this.lastFrameTime = performance.now();
 
     this.slots = CL.color.pipeline.order.slice();
     this.evalResult = null;
     this.showDisplaySplits = true;
+    this.currentPreset = 'full';
 
     this._anim = null;
     this._fly = null;
-    this._stationNodes = [];
+    this._slotWrappers = [];
+    this._solidAssemblies = {};
+    this._holoAssemblies = [];
     this._labelEls = [];
     this._tubeMeshes = [];
     this._splitGroup = null;
+    this._branchAnchors = [];
     this._masterCurve = null;
     this._streamPackets = [];
     this._heroPacket = null;
@@ -175,8 +915,7 @@
         alpha: false,
         powerPreference: 'high-performance'
       });
-      var gl = renderer.getContext();
-      if (!gl) throw new Error('WebGL context unavailable');
+      if (!renderer.getContext()) throw new Error('WebGL context unavailable');
     } catch (err) {
       this._fail(err && err.message ? err.message : 'WebGL initialization failed');
       return;
@@ -192,12 +931,12 @@
     renderer.setSize(width, height, false);
     if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping || THREE.NoToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.08;
     canvasWrap.appendChild(renderer.domElement);
 
     var scene = new THREE.Scene();
     scene.background = new THREE.Color(0x070a0d);
-    scene.fog = new THREE.FogExp2(0x070a0d, 0.021);
+    scene.fog = new THREE.FogExp2(0x070a0d, 0.017);
     this.scene = scene;
 
     var camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 140);
@@ -206,8 +945,8 @@
     var controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !this.reducedMotion;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 4.5;
-    controls.maxDistance = 36;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 38;
     controls.maxPolarAngle = Math.PI * 0.49;
     controls.minPolarAngle = 0.14;
     this.controls = controls;
@@ -217,35 +956,47 @@
       self._fly = null;
     });
 
-    // Studio lighting
-    scene.add(new THREE.AmbientLight(0xd4e6f5, 0.85));
-    scene.add(new THREE.HemisphereLight(0x7cc8f0, 0x0b1118, 1.05));
+    // Studio rim & zone lighting
+    scene.add(new THREE.AmbientLight(0xd4e6f5, 0.95));
+    scene.add(new THREE.HemisphereLight(0x88ccee, 0x0b1118, 1.15));
 
-    var keyLight = new THREE.DirectionalLight(0xf3f8ff, 2.1);
-    keyLight.position.set(7, 15, 11);
+    var keyLight = new THREE.DirectionalLight(0xf6f9ff, 2.2);
+    keyLight.position.set(6, 16, 12);
     scene.add(keyLight);
 
-    var rimLight = new THREE.DirectionalLight(0x4cc2ff, 1.05);
-    rimLight.position.set(-10, 6, -11);
+    var rimLight = new THREE.DirectionalLight(0x4cc2ff, 1.25);
+    rimLight.position.set(-12, 7, -12);
     scene.add(rimLight);
 
-    var storageLight = new THREE.PointLight(0xffb454, 1.6, 16);
-    storageLight.position.set(-4.2, 0.5, -1.5);
-    scene.add(storageLight);
+    var setLight = new THREE.PointLight(0xffe0a3, 2.0, 12);
+    setLight.position.set(-11.4, 1.2, 0.3);
+    scene.add(setLight);
 
-    // Subtle studio floor grid + 3 tier decks
-    var baseGrid = new THREE.GridHelper(34, 34, 0x16222c, 0x0f1820);
-    baseGrid.position.set(0.4, -2.55, 0);
-    scene.add(baseGrid);
+    var biasLight = new THREE.PointLight(0x4cc2ff, 1.5, 9);
+    biasLight.position.set(14.2, -0.3, -1.2);
+    scene.add(biasLight);
 
-    scene.add(createTierDeck(THREE, -8.8, 0.38, 0.88, 4.9, 2.8, SIDE_COLORS.scene));
-    scene.add(createTierDeck(THREE, -4.25, -2.18, -1.50, 4.9, 2.8, SIDE_COLORS.storage));
-    scene.add(createTierDeck(THREE, 1.5, 0.38, 0.38, 7.1, 3.3, SIDE_COLORS.scene));
-    scene.add(createTierDeck(THREE, 8.4, -1.85, -0.52, 7.1, 3.1, SIDE_COLORS.display));
+    // Physical studio floor + 3 zone decks
+    buildStudioZones(THREE, scene);
 
-    // Shared geometries/textures
-    this._glowTex = makeGlowTexture(THREE);
-    this._buildStations();
+    // Shared textures
+    var offMonitor = document.createElement('canvas');
+    offMonitor.width = 200;
+    offMonitor.height = 112;
+    var monitorTex = new THREE.CanvasTexture(offMonitor);
+    if (THREE.SRGBColorSpace) monitorTex.colorSpace = THREE.SRGBColorSpace;
+    this._monitorCanvas = offMonitor;
+    this._monitorTex = monitorTex;
+
+    this._shared = {
+      glowTex: makeGlowTexture(THREE),
+      checkerTex: makeColorCheckerTexture(THREE),
+      bayerTex: makeBayerTexture(THREE),
+      driveTex: makeDriveDecalTexture(THREE),
+      monitorTex: monitorTex
+    };
+
+    this._buildSlotBasesAndModels();
     this._buildDisplayBranches();
     this._buildPackets();
     this._bindInteractions();
@@ -273,67 +1024,23 @@
     if (this.opts.onReady) this.opts.onReady(false, reason);
   };
 
-  Pipeline3D.prototype._buildStations = function () {
+  Pipeline3D.prototype._buildSlotBasesAndModels = function () {
     var THREE = this.THREE;
     var self = this;
-
-    var baseGeo = new THREE.BoxGeometry(1.24, 0.22, 1.24);
-    var glassGeo = new THREE.BoxGeometry(1.04, 0.96, 1.04);
-    var edgeGeo = new THREE.EdgesGeometry(glassGeo);
-    var coreGeo = new THREE.BoxGeometry(0.46, 0.66, 0.46);
-    var ringGeo = new THREE.RingGeometry(0.76, 0.88, 32);
+    var ringGeo = new THREE.RingGeometry(0.76, 0.88, 36);
     ringGeo.rotateX(-Math.PI / 2);
-
-    var gamutRingGeo = new THREE.TorusGeometry(0.76, 0.022, 8, 32);
-    var cctArcGeo = new THREE.TorusGeometry(0.56, 0.02, 8, 28, Math.PI * 1.45);
+    var hitGeo = new THREE.BoxGeometry(1.75, 1.55, 1.45);
+    var hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
     SLOT_POSITIONS.forEach(function (pos, i) {
-      var group = new THREE.Group();
-      group.position.set(pos[0], pos[1], pos[2]);
+      var wrapper = new THREE.Group();
+      wrapper.position.set(pos[0], pos[1], pos[2]);
 
-      var baseMat = new THREE.MeshStandardMaterial({
-        color: 0x101820,
-        roughness: 0.35,
-        metalness: 0.72
-      });
-      var baseMesh = new THREE.Mesh(baseGeo, baseMat);
-      baseMesh.position.y = -0.52;
-      baseMesh.userData = { slotIndex: i };
-      group.add(baseMesh);
-
-      var glassMat = new THREE.MeshStandardMaterial({
-        color: 0x162430,
-        emissive: 0x09131c,
-        emissiveIntensity: 0.45,
-        roughness: 0.18,
-        metalness: 0.15,
-        transparent: true,
-        opacity: 0.28,
-        depthWrite: false
-      });
-      var glassMesh = new THREE.Mesh(glassGeo, glassMat);
-      glassMesh.userData = { slotIndex: i };
-      group.add(glassMesh);
-
-      var rimMat = new THREE.LineBasicMaterial({
-        color: SIDE_COLORS.scene,
-        transparent: true,
-        opacity: 0.82
-      });
-      var rimLines = new THREE.LineSegments(edgeGeo, rimMat);
-      group.add(rimLines);
-
-      var coreMat = new THREE.MeshStandardMaterial({
-        color: 0x4cc2ff,
-        emissive: 0x4cc2ff,
-        emissiveIntensity: 0.85,
-        roughness: 0.25,
-        metalness: 0.1
-      });
-      var coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.position.y = -0.05;
-      coreMesh.userData = { slotIndex: i };
-      group.add(coreMesh);
+      // Invisible picking collider for reliable click selection on any intricate part
+      var hitBox = new THREE.Mesh(hitGeo, hitMat);
+      hitBox.position.y = -0.15;
+      hitBox.userData = { slotIndex: i };
+      wrapper.add(hitBox);
 
       var ringMat = new THREE.MeshBasicMaterial({
         color: SIDE_COLORS.select,
@@ -343,51 +1050,39 @@
         depthWrite: false
       });
       var ringMesh = new THREE.Mesh(ringGeo, ringMat);
-      ringMesh.position.y = -0.62;
-      group.add(ringMesh);
+      ringMesh.position.y = -0.82;
+      wrapper.add(ringMesh);
 
-      // Subtle architectural detail for ACEScg (gamut halo) and Grade (ACEScct loop)
-      var extraRing = new THREE.Mesh(
-        gamutRingGeo,
-        new THREE.MeshBasicMaterial({ color: 0x57d9a3, transparent: true, opacity: 0.35 })
-      );
-      extraRing.rotation.x = Math.PI * 0.35;
-      extraRing.rotation.y = 0.4;
-      extraRing.visible = false;
-      group.add(extraRing);
+      var stageId = CL.color.pipeline.order[i];
+      var holo = createStageModel(THREE, stageId, self._shared, true);
+      holo.group.visible = false;
+      wrapper.add(holo.group);
+      self._holoAssemblies.push(holo.group);
 
-      var extraArc = new THREE.Mesh(
-        cctArcGeo,
-        new THREE.MeshBasicMaterial({ color: 0xc792ea, transparent: true, opacity: 0.55 })
-      );
-      extraArc.position.y = 0.62;
-      extraArc.rotation.z = -Math.PI * 0.22;
-      extraArc.visible = false;
-      group.add(extraArc);
-
-      self.scene.add(group);
-      self._stationNodes.push({
+      self.scene.add(wrapper);
+      self._slotWrappers.push({
         slotIndex: i,
-        group: group,
-        baseMesh: baseMesh,
-        glassMesh: glassMesh,
-        glassMat: glassMat,
-        rimMat: rimMat,
-        coreMesh: coreMesh,
-        coreMat: coreMat,
-        ringMesh: ringMesh,
+        wrapper: wrapper,
+        hitBox: hitBox,
         ringMat: ringMat,
-        extraRing: extraRing,
-        extraArc: extraArc,
         basePos: new THREE.Vector3(pos[0], pos[1], pos[2])
       });
 
-      // Projected HTML label
+      // Build cached solid assembly for each canonical stage ID
+      var solid = createStageModel(THREE, stageId, self._shared, false);
+      solid.group.visible = false;
+      self.scene.add(solid.group);
+      self._solidAssemblies[stageId] = solid;
+
+      // Minimal projected pin / active telemetry label
       var lbl = document.createElement('button');
       lbl.type = 'button';
       lbl.className = 'p3d-label';
       lbl.setAttribute('data-slot', String(i));
-      lbl.innerHTML = '<span class="p3d-num">' + String(i + 1).padStart(2, '0') + '</span><span class="p3d-name"></span>';
+      lbl.innerHTML =
+        '<span class="p3d-num">' + String(i + 1).padStart(2, '0') + '</span>' +
+        '<span class="p3d-name"></span>' +
+        '<span class="p3d-meta"></span>';
       lbl.addEventListener('click', function () {
         if (self.opts.onSelectSlot) self.opts.onSelectSlot(i);
       });
@@ -399,38 +1094,39 @@
   Pipeline3D.prototype._buildDisplayBranches = function () {
     var THREE = this.THREE;
     var split = new THREE.Group();
-    var odtPos = new THREE.Vector3(SLOT_POSITIONS[8][0], SLOT_POSITIONS[8][1], SLOT_POSITIONS[8][2]);
+    var odtPos = new THREE.Vector3(SLOT_POSITIONS[8][0], SLOT_POSITIONS[8][1] - 0.18, SLOT_POSITIONS[8][2]);
     this._branchAnchors = [];
 
     var targets = [
-      { pos: new THREE.Vector3(10.8, -0.25, -2.35), color: 0xc792ea, label: 'DCI-P3' },
-      { pos: new THREE.Vector3(10.8, -1.75,  0.35), color: 0x9ad0ff, label: 'Rec.2020 PQ' }
+      { pos: new THREE.Vector3(11.6,  0.48, -1.85), color: 0xc792ea, label: 'DCI-P3' },
+      { pos: new THREE.Vector3(11.6, -1.02,  1.45), color: 0x9ad0ff, label: 'Rec.2020 PQ' }
     ];
 
     var self = this;
     targets.forEach(function (t) {
       var mid = odtPos.clone().lerp(t.pos, 0.5);
-      mid.y += 0.18;
+      mid.y += 0.14;
       var curve = new THREE.CatmullRomCurve3([odtPos, mid, t.pos]);
-      var pts = curve.getPoints(18);
-      var geo = new THREE.BufferGeometry().setFromPoints(pts);
-      var mat = new THREE.LineDashedMaterial({
+      var tubeGeo = new THREE.TubeGeometry(curve, 18, 0.022, 8, false);
+      var tubeMat = new THREE.MeshBasicMaterial({
         color: t.color,
-        dashSize: 0.22,
-        gapSize: 0.14,
         transparent: true,
-        opacity: 0.42
+        opacity: 0.45
       });
-      var line = new THREE.Line(geo, mat);
-      line.computeLineDistances();
-      split.add(line);
+      split.add(new THREE.Mesh(tubeGeo, tubeMat));
 
-      var tip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.32, 0.32),
-        new THREE.MeshBasicMaterial({ color: t.color, wireframe: true, transparent: true, opacity: 0.5 })
+      var miniScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.34, 0.56),
+        new THREE.MeshStandardMaterial({
+          color: 0x16222c,
+          emissive: t.color,
+          emissiveIntensity: 0.4,
+          roughness: 0.3
+        })
       );
-      tip.position.copy(t.pos);
-      split.add(tip);
+      miniScreen.position.copy(t.pos);
+      miniScreen.rotation.y = -0.35;
+      split.add(miniScreen);
 
       var bLbl = document.createElement('span');
       bLbl.className = 'p3d-branch-label';
@@ -445,22 +1141,22 @@
 
   Pipeline3D.prototype._buildPackets = function () {
     var THREE = this.THREE;
-    var sphereGeo = new THREE.SphereGeometry(0.085, 14, 14);
-    var heroGeo = new THREE.SphereGeometry(0.135, 16, 16);
+    var sphereGeo = new THREE.SphereGeometry(0.075, 12, 12);
+    var heroGeo = new THREE.SphereGeometry(0.125, 16, 16);
 
     for (var i = 0; i < 4; i++) {
-      var mat = new THREE.MeshBasicMaterial({ color: 0x7ed8ff });
+      var mat = new THREE.MeshBasicMaterial({ color: 0x8ae0ff });
       var mesh = new THREE.Mesh(sphereGeo, mat);
       var spriteMat = new THREE.SpriteMaterial({
-        map: this._glowTex,
+        map: this._shared.glowTex,
         color: 0x4cc2ff,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
       var sprite = new THREE.Sprite(spriteMat);
-      sprite.scale.set(0.65, 0.65, 1);
+      sprite.scale.set(0.60, 0.60, 1);
       mesh.add(sprite);
       mesh.visible = false;
       this.scene.add(mesh);
@@ -470,7 +1166,7 @@
     var heroMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     var hero = new THREE.Mesh(heroGeo, heroMat);
     var heroSpriteMat = new THREE.SpriteMaterial({
-      map: this._glowTex,
+      map: this._shared.glowTex,
       color: 0xffd27a,
       transparent: true,
       opacity: 0.95,
@@ -478,7 +1174,7 @@
       depthWrite: false
     });
     var heroSprite = new THREE.Sprite(heroSpriteMat);
-    heroSprite.scale.set(1.15, 1.15, 1);
+    heroSprite.scale.set(1.05, 1.05, 1);
     hero.add(heroSprite);
     hero.visible = false;
     this.scene.add(hero);
@@ -492,21 +1188,14 @@
     var downPos = null;
     var self = this;
 
-    function pointerNdc(e) {
+    function pickSlot(e) {
       var rect = dom.getBoundingClientRect();
-      return {
+      var ndc = {
         x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
         y: -((e.clientY - rect.top) / rect.height) * 2 + 1
       };
-    }
-
-    function pickSlot(e) {
-      var ndc = pointerNdc(e);
       raycaster.setFromCamera(ndc, self.camera);
-      var targets = [];
-      self._stationNodes.forEach(function (n) {
-        targets.push(n.glassMesh, n.baseMesh, n.coreMesh);
-      });
+      var targets = self._slotWrappers.map(function (w) { return w.hitBox; });
       var hits = raycaster.intersectObjects(targets, false);
       return hits.length ? hits[0].object.userData.slotIndex : -1;
     }
@@ -519,7 +1208,7 @@
       var dx = e.clientX - downPos.x;
       var dy = e.clientY - downPos.y;
       downPos = null;
-      if (dx * dx + dy * dy > 25) return; // dragged to orbit
+      if (dx * dx + dy * dy > 25) return;
       var slot = pickSlot(e);
       if (slot >= 0 && self.opts.onSelectSlot) {
         self.opts.onSelectSlot(slot);
@@ -539,7 +1228,15 @@
     dom.style.cursor = 'grab';
   };
 
+  Pipeline3D.prototype.setMonitorCanvas = function (srcCanvas) {
+    if (!this.webglReady || !this._monitorCanvas || !srcCanvas) return;
+    var ctx = this._monitorCanvas.getContext('2d');
+    ctx.drawImage(srcCanvas, 0, 0, this._monitorCanvas.width, this._monitorCanvas.height);
+    this._monitorTex.needsUpdate = true;
+  };
+
   Pipeline3D.prototype.setCameraPreset = function (presetKey, immediate) {
+    this.currentPreset = presetKey;
     var preset = CAMERA_PRESETS[presetKey] || CAMERA_PRESETS.full;
     var aspect = this.camera ? this.camera.aspect : 1.7;
     var targetVec = new this.THREE.Vector3(preset.target[0], preset.target[1], preset.target[2]);
@@ -552,7 +1249,7 @@
     if (presetKey === 'full' && this.camera && this.THREE) {
       var vFov = this.THREE.MathUtils.degToRad(this.camera.fov);
       var hTan = Math.tan(vFov / 2) * Math.max(aspect, 0.5);
-      var neededDist = (aspect < 1.5 ? 13.4 : 11.8) / hTan;
+      var neededDist = (aspect < 1.5 ? 15.8 : 13.8) / hTan;
       var currentDist = offset.length();
       if (neededDist > currentDist) {
         offset.multiplyScalar(neededDist / currentDist);
@@ -576,15 +1273,30 @@
       endPos: posVec,
       endTarget: targetVec,
       t: 0,
-      dur: 0.48
+      dur: 0.55
     };
   };
 
   Pipeline3D.prototype.focusSlot = function (slotIndex, immediate) {
-    if (!this.webglReady || slotIndex < 0 || slotIndex >= this._stationNodes.length) return;
-    var p = this._stationNodes[slotIndex].basePos;
-    var endTarget = p.clone();
-    var endPos = new this.THREE.Vector3(p.x + 0.6, p.y + 2.55, p.z + 6.4);
+    if (!this.webglReady || slotIndex < 0 || slotIndex >= this._slotWrappers.length) return;
+    this.currentPreset = 'slot';
+    var stageId = this.slots[slotIndex] || CL.color.pipeline.order[slotIndex];
+    var camCfg = STAGE_CAMERA[stageId] || { offset: [0.4, 1.35, 3.2], look: [0, 0.1, 0] };
+    var base = this._slotWrappers[slotIndex].basePos;
+
+    var aspect = this.camera ? this.camera.aspect : 1.7;
+    var narrowScale = aspect < 1.3 ? 1.28 : 1.0;
+
+    var endTarget = new this.THREE.Vector3(
+      base.x + camCfg.look[0],
+      base.y + camCfg.look[1],
+      base.z + camCfg.look[2]
+    );
+    var endPos = new this.THREE.Vector3(
+      endTarget.x + camCfg.offset[0] * narrowScale,
+      endTarget.y + camCfg.offset[1] * narrowScale,
+      endTarget.z + camCfg.offset[2] * narrowScale
+    );
 
     if (immediate || this.reducedMotion) {
       this._fly = null;
@@ -600,7 +1312,7 @@
       endPos: endPos,
       endTarget: endTarget,
       t: 0,
-      dur: 0.45
+      dur: 0.52
     };
   };
 
@@ -616,76 +1328,71 @@
     if (!this.webglReady) return;
 
     var THREE = this.THREE;
+    var self = this;
+
+    // Hide all solid stage assemblies first, then position active ones
+    Object.keys(this._solidAssemblies).forEach(function (id) {
+      self._solidAssemblies[id].group.visible = false;
+    });
+
     var activePoints = [];
     var activeSegments = [];
     var prevActiveIdx = -1;
 
-    for (var i = 0; i < this._stationNodes.length; i++) {
-      var node = this._stationNodes[i];
+    for (var i = 0; i < this._slotWrappers.length; i++) {
+      var wrap = this._slotWrappers[i];
       var stageId = this.slots[i] || null;
       var stageMeta = stageId ? this.stagesById[stageId] : null;
       var res = evalResult && evalResult.slots ? evalResult.slots[i] : null;
       var lbl = this._labelEls[i];
+      var holo = this._holoAssemblies[i];
 
       if (!stageMeta) {
-        node.glassMat.color.setHex(0x16222c);
-        node.glassMat.emissive.setHex(0x05090d);
-        node.glassMat.opacity = 0.11;
-        node.rimMat.color.setHex(SIDE_COLORS.empty);
-        node.rimMat.opacity = 0.5;
-        node.coreMesh.visible = false;
-        node.extraRing.visible = false;
-        node.extraArc.visible = false;
-
+        holo.visible = true;
         lbl.className = 'p3d-label is-empty' +
-          (i === this.selectedSlot ? ' is-selected' : '') +
+          (i === this.selectedSlot ? ' is-active' : '') +
           (i === this.targetSlot ? ' is-target' : '') +
           (i === this.hintSlot ? ' is-hint' : '');
         lbl.querySelector('.p3d-name').textContent = 'Empty slot';
+        lbl.querySelector('.p3d-meta').textContent = '';
       } else {
-        var sideHex = SIDE_COLORS[stageMeta.side] || SIDE_COLORS.scene;
-        var hasWarn = res && !res.ok;
-        node.glassMat.color.setHex(hasWarn ? 0x2b161b : 0x152532);
-        node.glassMat.emissive.setHex(hasWarn ? 0x3b1216 : sideHex);
-        node.glassMat.emissiveIntensity = hasWarn ? 0.35 : 0.18;
-        node.glassMat.opacity = 0.28;
-        node.rimMat.color.setHex(hasWarn ? SIDE_COLORS.warn : sideHex);
-        node.rimMat.opacity = 0.92;
-
-        node.coreMesh.visible = true;
-        if (res && res.outState) {
-          var cCol = rgbToPreviewColor(THREE, res.outState.rgb, res.outState.domain, res.outState.tf);
-          node.coreMat.color.copy(cCol);
-          node.coreMat.emissive.copy(cCol);
-          var peak = Math.max(res.outState.rgb[0], res.outState.rgb[1], res.outState.rgb[2], 0.04);
-          var hScale = res.outState.tf === 'linear'
-            ? CL.color.clamp(0.32 + Math.log1p(peak) * 0.36, 0.25, 1.38)
-            : CL.color.clamp(0.28 + peak * 0.72, 0.25, 1.05);
-          node.coreMesh.scale.set(1, hScale, 1);
-          node.coreMesh.position.y = -0.38 + hScale * 0.33;
+        holo.visible = false;
+        var solid = this._solidAssemblies[stageId];
+        if (solid) {
+          solid.group.visible = true;
+          solid.group.position.copy(wrap.basePos);
+          this._updateStageDynamic(stageId, solid.dynamic, res);
         }
 
-        node.extraRing.visible = stageId === 'working';
-        node.extraArc.visible = stageId === 'grade';
-
+        var hasWarn = res && !res.ok;
         lbl.className = 'p3d-label side-' + stageMeta.side +
           (hasWarn ? ' has-warn' : '') +
-          (i === this.selectedSlot ? ' is-selected' : '') +
+          (i === this.selectedSlot ? ' is-active' : '') +
           (i === this.targetSlot ? ' is-target' : '') +
           (i === this.hintSlot ? ' is-hint' : '');
         lbl.querySelector('.p3d-name').textContent = stageMeta.name;
+        lbl.querySelector('.p3d-meta').textContent = res && res.outState
+          ? (hasWarn ? '⚠ ' : '') + res.outState.tf + ' · ' + res.outState.gamut
+          : '';
 
-        var wp = node.basePos.clone();
-        activePoints.push({ slotIndex: i, pos: wp, ok: !hasWarn, sideHex: sideHex });
+        var wp = wrap.basePos.clone();
+        if (stageId === 'display') {
+          wp.x -= 0.72;
+          wp.y -= 0.34;
+          wp.z += 0.22;
+        } else {
+          wp.y -= 0.16;
+        }
+        activePoints.push({ slotIndex: i, pos: wp, ok: !hasWarn, sideHex: SIDE_COLORS[stageMeta.side] || SIDE_COLORS.scene });
+
         if (prevActiveIdx >= 0) {
+          var prevWarn = evalResult && evalResult.slots[prevActiveIdx] && !evalResult.slots[prevActiveIdx].ok;
           activeSegments.push({
-            fromIdx: prevActiveIdx,
-            toIdx: i,
-            fromPos: this._stationNodes[prevActiveIdx].basePos,
+            fromPos: activePoints[activePoints.length - 2].pos,
             toPos: wp,
             skippedGap: (i - prevActiveIdx) > 1,
-            ok: !hasWarn && !(evalResult && evalResult.slots[prevActiveIdx] && !evalResult.slots[prevActiveIdx].ok),
-            colorHex: sideHex
+            ok: !hasWarn && !prevWarn,
+            colorHex: SIDE_COLORS[stageMeta.side] || SIDE_COLORS.scene
           });
         }
         prevActiveIdx = i;
@@ -697,6 +1404,43 @@
     }
 
     this._rebuildTubes(activePoints, activeSegments);
+  };
+
+  Pipeline3D.prototype._updateStageDynamic = function (stageId, dyn, res) {
+    if (!dyn || !res || !res.outState) return;
+    var THREE = this.THREE;
+    var hasWarn = !res.ok;
+    var out = res.outState;
+    var col = rgbToPreviewColor(THREE, out.rgb, out.tf);
+
+    if (stageId === 'scene') {
+      if (dyn.bulbMat) dyn.bulbMat.color.copy(col);
+      if (dyn.coneMat) dyn.coneMat.color.copy(col);
+      if (dyn.winGlowMat) dyn.winGlowMat.color.copy(col);
+      if (dyn.rayMat) dyn.rayMat.color.copy(col);
+    } else if (stageId === 'sensor' && dyn.focusMat) {
+      dyn.focusMat.color.copy(col);
+    } else if (stageId === 'file' && dyn.ledMat) {
+      dyn.ledMat.color.setHex(hasWarn || res.clipped ? SIDE_COLORS.warn : SIDE_COLORS.storage);
+    } else if (stageId === 'working' && dyn.sampleSphere && dyn.sampleMat) {
+      dyn.sampleMat.color.copy(col);
+      // Map RGB coordinates into [-0.40 .. +0.40] (or beyond if HDR > 1.0!)
+      var mapAxis = function (v) {
+        if (v <= 1) return -0.40 + CL.color.clamp(v, 0, 1) * 0.80;
+        return 0.40 + Math.min(0.28, Math.log1p(v - 1) * 0.09);
+      };
+      dyn.sampleSphere.position.set(mapAxis(out.rgb[0]), mapAxis(out.rgb[1]), mapAxis(out.rgb[2]));
+    } else if (stageId === 'display' && dyn.tallyMat) {
+      dyn.tallyMat.color.setHex(hasWarn ? SIDE_COLORS.warn : SIDE_COLORS.scene);
+    }
+
+    if (dyn.accentMat && dyn.accentMat.emissive) {
+      if (hasWarn) dyn.accentMat.emissive.setHex(SIDE_COLORS.warn);
+      else if (stageId === 'grade') dyn.accentMat.emissive.setHex(0xc792ea);
+      else if (stageId === 'idt') dyn.accentMat.emissive.setHex(0x227755);
+      else if (stageId === 'log' || stageId === 'file') dyn.accentMat.emissive.setHex(0xff9b2f);
+      else dyn.accentMat.emissive.setHex(0x2692cf);
+    }
   };
 
   Pipeline3D.prototype._rebuildTubes = function (activePoints, activeSegments) {
@@ -712,19 +1456,17 @@
 
     activeSegments.forEach(function (seg) {
       var mid = seg.fromPos.clone().lerp(seg.toPos, 0.5);
-      if (seg.skippedGap) mid.y += 0.65;
-      else mid.y += 0.14;
+      mid.y += seg.skippedGap ? 0.85 : 0.14;
       var curve = new THREE.CatmullRomCurve3([seg.fromPos, mid, seg.toPos]);
       var col = (seg.skippedGap || !seg.ok) ? SIDE_COLORS.warn : seg.colorHex;
-      var tubeGeo = new THREE.TubeGeometry(curve, 22, seg.skippedGap ? 0.036 : 0.052, 8, false);
+      var tubeGeo = new THREE.TubeGeometry(curve, 20, seg.skippedGap ? 0.032 : 0.042, 8, false);
       var tubeMat = new THREE.MeshStandardMaterial({
         color: col,
         emissive: col,
-        emissiveIntensity: seg.skippedGap ? 0.65 : 0.5,
+        emissiveIntensity: seg.skippedGap ? 0.72 : 0.45,
         roughness: 0.3,
-        metalness: 0.2,
         transparent: true,
-        opacity: seg.skippedGap ? 0.6 : 0.88
+        opacity: seg.skippedGap ? 0.65 : 0.82
       });
       var mesh = new THREE.Mesh(tubeGeo, tubeMat);
       self.scene.add(mesh);
@@ -754,7 +1496,7 @@
   Pipeline3D.prototype.setSelectedSlot = function (slotIndex) {
     this.selectedSlot = slotIndex;
     for (var i = 0; i < this._labelEls.length; i++) {
-      this._labelEls[i].classList.toggle('is-selected', i === slotIndex);
+      this._labelEls[i].classList.toggle('is-active', i === slotIndex);
     }
   };
 
@@ -772,17 +1514,21 @@
     var h = this.container.clientHeight || 420;
     var tmp = new this.THREE.Vector3();
 
-    for (var i = 0; i < this._stationNodes.length; i++) {
-      var node = this._stationNodes[i];
+    for (var i = 0; i < this._slotWrappers.length; i++) {
+      var wrap = this._slotWrappers[i];
       var lbl = this._labelEls[i];
-      tmp.copy(node.group.position);
-      tmp.y += 0.92;
+      var isExpanded = (i === this.selectedSlot || i === this.hoveredSlot || i === this.hintSlot);
+      lbl.classList.toggle('is-hovered', i === this.hoveredSlot && i !== this.selectedSlot);
+
+      tmp.copy(wrap.basePos);
+      tmp.y += (i === 0 ? 1.15 : 0.92);
       tmp.project(this.camera);
 
       var sx = (tmp.x * 0.5 + 0.5) * w;
       var sy = (-tmp.y * 0.5 + 0.5) * h;
+      var padX = isExpanded ? 66 : 20;
 
-      if (tmp.z > 1 || tmp.z < -1 || sx < 44 || sx > w - 44 || sy < 26 || sy > h - 10) {
+      if (tmp.z > 1 || tmp.z < -1 || sx < padX || sx > w - padX || sy < 24 || sy > h - 14) {
         lbl.hidden = true;
       } else {
         lbl.hidden = false;
@@ -791,7 +1537,8 @@
     }
 
     if (this._branchAnchors && this._splitGroup) {
-      var showBranches = this._splitGroup.visible;
+      var showBranches = this._splitGroup.visible &&
+        (this.selectedSlot === 8 || this.selectedSlot === 9 || this.currentPreset === 'display');
       for (var j = 0; j < this._branchAnchors.length; j++) {
         var ba = this._branchAnchors[j];
         if (!showBranches) {
@@ -803,7 +1550,7 @@
         tmp.project(this.camera);
         var bx = (tmp.x * 0.5 + 0.5) * w;
         var by = (-tmp.y * 0.5 + 0.5) * h;
-        if (tmp.z > 1 || tmp.z < -1 || bx < 36 || bx > w - 36 || by < 20 || by > h - 12) {
+        if (tmp.z > 1 || tmp.z < -1 || bx < 42 || bx > w - 42 || by < 20 || by > h - 14) {
           ba.el.hidden = true;
         } else {
           ba.el.hidden = false;
@@ -823,7 +1570,6 @@
     this.lastFrameTime = now;
     var tSec = now * 0.001;
 
-    // Camera fly-to
     if (this._fly) {
       this._fly.t = Math.min(1, this._fly.t + dt / this._fly.dur);
       var k = 1 - Math.pow(1 - this._fly.t, 3);
@@ -834,46 +1580,42 @@
 
     this.controls.update();
 
-    // Node subtle hover/select/hint rings & idle motion
-    for (var i = 0; i < this._stationNodes.length; i++) {
-      var n = this._stationNodes[i];
+    // Subtle rotation on ACEScg cube + floor rings
+    var acescgDyn = this._solidAssemblies.working ? this._solidAssemblies.working.dynamic : null;
+    if (acescgDyn && acescgDyn.cubeGroup && !this.reducedMotion) {
+      acescgDyn.cubeGroup.rotation.y = -0.45 + tSec * 0.25;
+    }
+
+    for (var i = 0; i < this._slotWrappers.length; i++) {
+      var w = this._slotWrappers[i];
       var isSel = i === this.selectedSlot;
       var isHov = i === this.hoveredSlot;
       var isHint = i === this.hintSlot;
       var isTarget = i === this.targetSlot;
 
-      if (!this.reducedMotion) {
-        n.group.position.y = n.basePos.y + Math.sin(tSec * 1.4 + i * 0.65) * (isSel ? 0.06 : 0.025);
-        if (n.extraRing.visible) n.extraRing.rotation.z = tSec * 0.45;
-      } else {
-        n.group.position.y = n.basePos.y;
-      }
-
       if (isHint) {
-        n.ringMat.color.setHex(SIDE_COLORS.storage);
-        n.ringMat.opacity = this.reducedMotion ? 0.8 : (0.55 + 0.35 * Math.sin(tSec * 5));
+        w.ringMat.color.setHex(SIDE_COLORS.storage);
+        w.ringMat.opacity = this.reducedMotion ? 0.85 : (0.52 + 0.38 * Math.sin(tSec * 5));
       } else if (isSel || isTarget) {
-        n.ringMat.color.setHex(isTarget ? SIDE_COLORS.display : SIDE_COLORS.select);
-        n.ringMat.opacity = 0.85;
+        w.ringMat.color.setHex(isTarget ? SIDE_COLORS.display : SIDE_COLORS.select);
+        w.ringMat.opacity = 0.82;
       } else if (isHov) {
-        n.ringMat.color.setHex(SIDE_COLORS.display);
-        n.ringMat.opacity = 0.45;
+        w.ringMat.color.setHex(SIDE_COLORS.display);
+        w.ringMat.opacity = 0.45;
       } else {
-        n.ringMat.opacity = 0;
+        w.ringMat.opacity = 0;
       }
     }
 
-    // Photon packet animation
     if (this._masterCurve && this._activePoints && this._activePoints.length >= 2) {
       if (!this.reducedMotion) {
         for (var s = 0; s < this._streamPackets.length; s++) {
           var pk = this._streamPackets[s];
-          var u = (tSec * 0.14 + pk.offset) % 1;
+          var u = (tSec * 0.13 + pk.offset) % 1;
           this._masterCurve.getPointAt(u, pk.mesh.position);
         }
       }
 
-      // Hero photon packet snaps/glides to inspected slot
       var activeIdx = -1;
       for (var a = 0; a < this._activePoints.length; a++) {
         if (this._activePoints[a].slotIndex === this.selectedSlot) {
@@ -887,12 +1629,12 @@
         this._heroPacket.mesh.position.copy(heroPos);
       } else {
         this._heroPacket.mesh.position.lerp(heroPos, Math.min(1, dt * 10));
-        var pulse = 1.05 + 0.22 * Math.sin(tSec * 4.2);
+        var pulse = 0.95 + 0.2 * Math.sin(tSec * 4.2);
         this._heroPacket.sprite.scale.set(pulse, pulse, 1);
       }
       if (this.evalResult && this.evalResult.slots[this.selectedSlot]) {
         var sr = this.evalResult.slots[this.selectedSlot];
-        var hCol = rgbToPreviewColor(this.THREE, sr.outState.rgb, sr.outState.domain, sr.outState.tf);
+        var hCol = rgbToPreviewColor(this.THREE, sr.outState.rgb, sr.outState.tf);
         this._heroPacket.spriteMat.color.copy(hCol);
       }
     }
@@ -923,7 +1665,13 @@
         }
       });
     }
-    if (this._glowTex) this._glowTex.dispose();
+    if (this._shared) {
+      if (this._shared.glowTex) this._shared.glowTex.dispose();
+      if (this._shared.checkerTex) this._shared.checkerTex.dispose();
+      if (this._shared.bayerTex) this._shared.bayerTex.dispose();
+      if (this._shared.driveTex) this._shared.driveTex.dispose();
+      if (this._shared.monitorTex) this._shared.monitorTex.dispose();
+    }
     if (this.renderer) this.renderer.dispose();
     this.container.innerHTML = '';
   };

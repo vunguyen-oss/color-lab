@@ -6,8 +6,8 @@
 
   var C = CL.color;
   var P = C.pipeline;
-  var PW = 160;
-  var PH = 90;
+  var PW = 200;
+  var PH = 112;
 
   var HINT_CLUES = {
     scene:   'Start with physical light from the scene (unbounded radiance before any camera).',
@@ -96,7 +96,7 @@
         '        <button class="btn btn-small" data-preset="display" type="button">Display Split</button>',
         '      </div>',
         '      <label class="switch" title="Fly camera smoothly to selected stage">',
-        '        <input type="checkbox" id="pipe-follow">',
+        '        <input type="checkbox" id="pipe-follow" checked>',
         '        <span class="switch-track"></span>',
         '        <span>Follow</span>',
         '      </label>',
@@ -198,7 +198,7 @@
       var hintSlot = -1;
       var hintMessage = '';
       var timer = null;
-      var followCamera = false;
+      var followCamera = true;
       var lastOutSig = '';
       var lastStageSig = '';
       var evalResult = null;
@@ -355,15 +355,19 @@
         refresh();
       }
 
-      function handleSlotClick(idx, from3d) {
+      function flyToSlotIfFollow(idx) {
+        if (!followCamera) return;
+        presetBtns.forEach(function (x) { x.classList.remove('active'); });
+        scene3d.focusSlot(idx, false);
+      }
+
+      function handleSlotClick(idx) {
         if (mode !== 'explore' && pickedChipId) {
           placeStageInSlot(pickedChipId, idx);
           return;
         }
         selectedSlot = idx;
-        if (followCamera || from3d) {
-          if (followCamera) scene3d.focusSlot(idx, false);
-        }
+        flyToSlotIfFollow(idx);
         lastStageSig = '';
         refresh();
       }
@@ -675,6 +679,7 @@
         if (slotsSig !== lastOutSig) {
           lastOutSig = slotsSig;
           renderPlateToCanvas(outImg, outCtx, slots.length - 1);
+          scene3d.setMonitorCanvas(outCanvas);
         }
 
         // Probe swatches
@@ -756,9 +761,9 @@
             return;
           }
           selectedSlot++;
-          if (followCamera) scene3d.focusSlot(selectedSlot, false);
+          flyToSlotIfFollow(selectedSlot);
           refresh();
-        }, 1150);
+        }, 1250);
       }
 
       // Bindings
@@ -778,20 +783,20 @@
 
       followEl.addEventListener('change', function () {
         followCamera = !!followEl.checked;
-        if (followCamera) scene3d.focusSlot(selectedSlot, false);
+        if (followCamera) flyToSlotIfFollow(selectedSlot);
       });
 
       playBtn.addEventListener('click', play);
       prevBtn.addEventListener('click', function () {
         stop();
         selectedSlot = (selectedSlot - 1 + slots.length) % slots.length;
-        if (followCamera) scene3d.focusSlot(selectedSlot, false);
+        flyToSlotIfFollow(selectedSlot);
         refresh();
       });
       nextBtn.addEventListener('click', function () {
         stop();
         selectedSlot = (selectedSlot + 1) % slots.length;
-        if (followCamera) scene3d.focusSlot(selectedSlot, false);
+        flyToSlotIfFollow(selectedSlot);
         refresh();
       });
 
@@ -827,18 +832,18 @@
           e.preventDefault();
           stop();
           selectedSlot = (selectedSlot - 1 + slots.length) % slots.length;
-          if (followCamera) scene3d.focusSlot(selectedSlot, false);
+          flyToSlotIfFollow(selectedSlot);
           refresh();
         } else if (e.key === 'ArrowRight') {
           e.preventDefault();
           stop();
           selectedSlot = (selectedSlot + 1) % slots.length;
-          if (followCamera) scene3d.focusSlot(selectedSlot, false);
+          flyToSlotIfFollow(selectedSlot);
           refresh();
         } else if (mode !== 'explore' && /^[0-9]$/.test(e.key)) {
           var num = e.key === '0' ? 9 : parseInt(e.key, 10) - 1;
           selectedSlot = num;
-          if (followCamera) scene3d.focusSlot(selectedSlot, false);
+          flyToSlotIfFollow(selectedSlot);
           refresh();
         } else if (mode !== 'explore' && (e.key === 'Delete' || e.key === 'Backspace')) {
           if (slots[selectedSlot]) {
