@@ -572,9 +572,9 @@ code {
   position: relative;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #070a0d;
+  background: #080c11;
   overflow: hidden;
-  height: 390px;
+  height: 460px;
 }
 
 .p3d-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
