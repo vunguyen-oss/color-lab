@@ -544,6 +544,300 @@
   };
 
   // ---------------------------------------------------------------------------
+  // Interactive Pipeline Evaluator (Module 0)
+  // ---------------------------------------------------------------------------
+  var PIPELINE_ORDER = [
+    'scene', 'sensor', 'log', 'file', 'idt',
+    'working', 'grade', 'rrt', 'odt', 'display'
+  ];
+
+  var PIPELINE_PROBES = [
+    { id: 'gray18', label: '18% Gray', rgb: [0.18, 0.18, 0.18], desc: 'Scene-linear mid-gray anchor (AP1)' },
+    { id: 'window', label: 'Hot Window [24, 19, 13]', rgb: [24.0, 19.0, 13.0], desc: 'Bright warm window (+7 EV above 18%)' },
+    { id: 'emitter', label: 'Saturated Emitter', rgb: [1.35, 0.04, 0.02], desc: 'Wide-gamut AP1 practical (outside Rec.709)' }
+  ];
+
+  var PIPELINE_DEBUG_PRESETS = [
+    {
+      id: 'missing-idt',
+      label: '1. Missing IDT',
+      slots: ['scene', 'sensor', 'log', 'file', null, 'working', 'grade', 'rrt', 'odt', 'display'],
+      summary: 'Camera file bypasses IDT straight into ACEScg — LogC3/AWG3 enters the working space.'
+    },
+    {
+      id: 'grade-after-rrt',
+      label: '2. Grade after RRT',
+      slots: ['scene', 'sensor', 'log', 'file', 'idt', 'working', 'rrt', 'grade', 'odt', 'display'],
+      summary: 'CDL grade sits in display space after RRT tone mapping — blacks lift and highlights clip.'
+    },
+    {
+      id: 'log-to-display',
+      label: '3. Log → Display',
+      slots: ['scene', 'sensor', 'log', 'file', null, null, null, null, null, 'display'],
+      summary: 'LogC3 storage file sent straight to the sRGB monitor with no IDT, RRT, or ODT.'
+    },
+    {
+      id: 'missing-odt',
+      label: '4. Missing ODT',
+      slots: ['scene', 'sensor', 'log', 'file', 'idt', 'working', 'grade', 'rrt', null, 'display'],
+      summary: 'Idealized linear AP1 output from RRT hits the sRGB monitor with no ODT.'
+    }
+  ];
+
+  var PIPELINE_GRADE = { slope: 1.12, offset: 0.015, power: 1.08, sat: 1.05 };
+  var SENSOR_MAX_LIN = LogC3.decode(1);
+
+  function convertAny(rgb, fromId, toId) {
+    if (fromId === toId) return rgb.slice();
+    var ap1 = fromId === 'awg3' ? AWG3.toAp1(rgb)
+            : fromId === 'ap1' ? rgb.slice()
+            : convert(rgb, fromId, 'ap1');
+    if (toId === 'ap1') return ap1;
+    if (toId === 'awg3') return AWG3.fromAp1(ap1);
+    return convert(ap1, 'ap1', toId);
+  }
+
+  function safeRrtFit(v) {
+    return v.map(function (x) {
+      var a = x * (x + 0.0245786) - 0.000090537;
+      var b = x * (0.983729 * x + 0.432951) + 0.238081;
+      return Math.abs(b) < 1e-6 ? 0 : a / b;
+    });
+  }
+
+  function stepPipelineStage(stageId, state, stepIdx, collectDiag) {
+    var rgb = state.rgb;
+    var domain = state.domain;
+    var tf = state.tf;
+    var gamut = state.gamut;
+    var warnings = collectDiag ? [] : null;
+    var clipped = false;
+    var outRgb = rgb.slice();
+    var outDomain = domain;
+    var outTf = tf;
+    var outGamut = gamut;
+
+    if (stageId === 'scene') {
+      if (collectDiag && (stepIdx > 0 || domain !== 'scene' || tf !== 'linear')) {
+        warnings.push('Scene light belongs at the very start of capture (unbounded physical radiance).');
+      }
+      outDomain = 'scene';
+      outTf = 'linear';
+      outGamut = 'ap1';
+    } else if (stageId === 'sensor') {
+      if (collectDiag) {
+        if (domain !== 'scene') warnings.push('Sensor expects physical scene light, not ' + domain + '-referred values.');
+        if (tf !== 'linear') warnings.push('Sensor counts linear photons, not ' + tf + ' code values.');
+      }
+      var awg = convertAny(rgb, gamut, 'awg3');
+      for (var si = 0; si < 3; si++) {
+        if (awg[si] < 0 || awg[si] > SENSOR_MAX_LIN) clipped = true;
+        outRgb[si] = clamp(awg[si], 0, SENSOR_MAX_LIN);
+      }
+      outDomain = 'scene';
+      outTf = 'linear';
+      outGamut = 'awg3';
+    } else if (stageId === 'log') {
+      if (collectDiag) {
+        if (tf !== 'linear') warnings.push('Double encoding: Log encode expects linear light, received ' + tf + '.');
+        if (domain === 'display') warnings.push('Log encoding display-referred pixels compresses an already tone-mapped image.');
+      }
+      for (var li = 0; li < 3; li++) {
+        outRgb[li] = LogC3.encode(Math.max(rgb[li], 0));
+      }
+      outDomain = 'storage';
+      outTf = 'logc3';
+    } else if (stageId === 'file') {
+      if (collectDiag) {
+        if (tf === 'linear') warnings.push('10-bit integer file clipped linear HDR values above 1.0 — encode to Log first!');
+        if (domain === 'display') warnings.push('Camera file expects log storage codes, not display-referred pixels.');
+      }
+      for (var fi = 0; fi < 3; fi++) {
+        if (rgb[fi] < -1e-6 || rgb[fi] > 1 + 1e-6) clipped = true;
+        outRgb[fi] = Math.round(clamp(rgb[fi], 0, 1) * 1023) / 1023;
+      }
+      outDomain = domain === 'display' ? 'display' : 'storage';
+    } else if (stageId === 'idt') {
+      if (collectDiag) {
+        if (tf !== 'logc3') warnings.push('IDT expects LogC3 camera code values, received ' + tf + ' — decoding anyway distorts contrast!');
+        if (gamut !== 'awg3') warnings.push('IDT expects AWG3 camera primaries, received ' + gamut + '.');
+        if (domain === 'display') warnings.push('Applying a camera IDT to display-referred data invents fake HDR.');
+      }
+      var linCam = [LogC3.decode(rgb[0]), LogC3.decode(rgb[1]), LogC3.decode(rgb[2])];
+      outRgb = AWG3.toAp1(linCam);
+      outDomain = 'scene';
+      outTf = 'linear';
+      outGamut = 'ap1';
+    } else if (stageId === 'working') {
+      if (collectDiag) {
+        if (tf !== 'linear') warnings.push('ACEScg received ' + tf + ' instead of scene-linear — missing IDT breaks physical math.');
+        if (domain === 'display') warnings.push('ACEScg received display-referred values instead of scene-referred light.');
+        if (gamut !== 'ap1' && gamut !== 'ap0') warnings.push('Primaries are still ' + gamut + ', not ACES AP1 — missing IDT matrix.');
+      }
+      if (gamut === 'ap0') {
+        outRgb = convert(rgb, 'ap0', 'ap1');
+        outGamut = 'ap1';
+      }
+      if (domain !== 'display') outDomain = 'scene';
+    } else if (stageId === 'grade') {
+      if (domain === 'display') {
+        if (collectDiag) {
+          warnings.push('Grade placed after RRT! Grading display-referred pixels lifts blacks like flare and clips highlights.');
+        }
+        outRgb = cdl(rgb, PIPELINE_GRADE.slope, PIPELINE_GRADE.offset, PIPELINE_GRADE.power, PIPELINE_GRADE.sat);
+      } else if (tf !== 'linear') {
+        if (collectDiag) {
+          warnings.push('Grading received ' + tf + ' instead of scene-linear ACEScg (missing IDT).');
+        }
+        outRgb = cdl(rgb, PIPELINE_GRADE.slope, PIPELINE_GRADE.offset, PIPELINE_GRADE.power, PIPELINE_GRADE.sat);
+      } else {
+        var cct = [ACEScct.encode(rgb[0]), ACEScct.encode(rgb[1]), ACEScct.encode(rgb[2])];
+        var graded = cdl(cct, PIPELINE_GRADE.slope, PIPELINE_GRADE.offset, PIPELINE_GRADE.power, PIPELINE_GRADE.sat);
+        outRgb = [ACEScct.decode(graded[0]), ACEScct.decode(graded[1]), ACEScct.decode(graded[2])];
+      }
+    } else if (stageId === 'rrt') {
+      if (collectDiag) {
+        if (domain === 'display') warnings.push('Double tone mapping: RRT received already display-referred data.');
+        if (tf !== 'linear') warnings.push('RRT expects scene-linear light, received ' + tf + ' — blacks lift and roll-off misfires.');
+        if (gamut !== 'ap1') warnings.push('RRT expects AP1 primaries, received ' + gamut + ' — hue and saturation shift.');
+      }
+      outRgb = safeRrtFit(rgb);
+      outDomain = 'display';
+      outTf = 'linear';
+    } else if (stageId === 'odt') {
+      if (collectDiag) {
+        if (domain !== 'display') warnings.push('ODT placed before RRT! Scene highlights above 1.0 clip hard without filmic roll-off.');
+        if (tf !== 'linear') warnings.push('ODT expects display-linear output from RRT, received ' + tf + ' — double curve.');
+      }
+      var lin709 = gamut === 'ap1' ? mat3Apply(HILL_OUTPUT, rgb) : convertAny(rgb, gamut, 'rec709');
+      var gm = gamutMapSRGBImage(lin709);
+      if (gm.clipped || Math.max(gm.rgb[0], gm.rgb[1], gm.rgb[2]) > 1 + 1e-6) clipped = true;
+      outRgb = [
+        sRGB.encode(clamp(gm.rgb[0], 0, 1)),
+        sRGB.encode(clamp(gm.rgb[1], 0, 1)),
+        sRGB.encode(clamp(gm.rgb[2], 0, 1))
+      ];
+      outDomain = 'display';
+      outTf = 'srgb';
+      outGamut = 'rec709';
+    } else if (stageId === 'display') {
+      if (collectDiag) {
+        if (domain !== 'display' && tf === 'logc3') {
+          warnings.push('Log straight to Display! Monitor interprets LogC3 codes as sRGB — flat, milky, washed-out image.');
+        } else if (domain !== 'display') {
+          warnings.push('Monitor received raw ' + domain + ' (' + tf + ') data — missing RRT + ODT causes dark mids and clipped highlights.');
+        } else if (tf !== 'srgb') {
+          warnings.push('Missing ODT! Monitor received unencoded ' + tf + ' (' + gamut + ') from RRT — shadows crush dark and colors shift.');
+        } else if (gamut !== 'rec709') {
+          warnings.push('Display gamut mismatch: expected Rec.709, received ' + gamut + '.');
+        }
+      }
+      for (var di = 0; di < 3; di++) {
+        if (rgb[di] < -1e-6 || rgb[di] > 1 + 1e-6) clipped = true;
+        outRgb[di] = Math.round(clamp(rgb[di], 0, 1) * 255) / 255;
+      }
+      outDomain = 'display';
+      outTf = 'srgb';
+      outGamut = 'rec709';
+    }
+
+    return {
+      rgb: outRgb,
+      domain: outDomain,
+      tf: outTf,
+      gamut: outGamut,
+      clipped: clipped,
+      warnings: warnings,
+      ok: warnings ? warnings.length === 0 : true
+    };
+  }
+
+  function evalPipeline(slots, rgbIn) {
+    var cur = {
+      rgb: rgbIn.slice(),
+      domain: 'scene',
+      tf: 'linear',
+      gamut: 'ap1',
+      clipped: false
+    };
+    var slotResults = [];
+    var allWarnings = [];
+    var activeCount = 0;
+
+    for (var i = 0; i < slots.length; i++) {
+      var id = slots[i];
+      if (!id) {
+        slotResults.push({
+          slotIndex: i,
+          stageId: null,
+          active: false,
+          inState: { rgb: cur.rgb.slice(), domain: cur.domain, tf: cur.tf, gamut: cur.gamut },
+          outState: { rgb: cur.rgb.slice(), domain: cur.domain, tf: cur.tf, gamut: cur.gamut },
+          clipped: false,
+          warnings: [],
+          ok: true
+        });
+        continue;
+      }
+      var inCopy = { rgb: cur.rgb.slice(), domain: cur.domain, tf: cur.tf, gamut: cur.gamut };
+      var next = stepPipelineStage(id, cur, activeCount, true);
+      activeCount++;
+      next.warnings.forEach(function (w) {
+        allWarnings.push({ slotIndex: i, stageId: id, message: w });
+      });
+      slotResults.push({
+        slotIndex: i,
+        stageId: id,
+        active: true,
+        inState: inCopy,
+        outState: { rgb: next.rgb.slice(), domain: next.domain, tf: next.tf, gamut: next.gamut },
+        clipped: next.clipped,
+        warnings: next.warnings,
+        ok: next.ok
+      });
+      cur = next;
+    }
+
+    var exactMatches = 0;
+    for (var k = 0; k < PIPELINE_ORDER.length; k++) {
+      if (slots[k] === PIPELINE_ORDER[k]) exactMatches++;
+    }
+    var structuralOk = slots.length === PIPELINE_ORDER.length && exactMatches === PIPELINE_ORDER.length;
+
+    return {
+      slots: slotResults,
+      final: {
+        rgb: cur.rgb.slice(),
+        domain: cur.domain,
+        tf: cur.tf,
+        gamut: cur.gamut,
+        emittedNits: [
+          sRGB.decode(clamp(cur.rgb[0], 0, 1)) * 100,
+          sRGB.decode(clamp(cur.rgb[1], 0, 1)) * 100,
+          sRGB.decode(clamp(cur.rgb[2], 0, 1)) * 100
+        ]
+      },
+      warnings: allWarnings,
+      exactMatches: exactMatches,
+      structuralOk: structuralOk,
+      healthy: structuralOk && allWarnings.length === 0
+    };
+  }
+
+  function evalPipelinePixel(stageIds, rgbIn, stopIndex) {
+    var cur = { rgb: rgbIn.slice(), domain: 'scene', tf: 'linear', gamut: 'ap1' };
+    var limit = stopIndex === undefined ? stageIds.length - 1 : stopIndex;
+    var stepIdx = 0;
+    for (var i = 0; i <= limit && i < stageIds.length; i++) {
+      var id = stageIds[i];
+      if (!id) continue;
+      cur = stepPipelineStage(id, cur, stepIdx, false);
+      stepIdx++;
+    }
+    return cur;
+  }
+
+  // ---------------------------------------------------------------------------
   // Transfer function registry
   // ---------------------------------------------------------------------------
 
@@ -621,6 +915,15 @@
     tonemapList: TONEMAP_LIST,
     toneMap: toneMap,
     cdl: cdl,
-    awg3: AWG3
+    awg3: AWG3,
+    pipeline: {
+      order: PIPELINE_ORDER,
+      probes: PIPELINE_PROBES,
+      debugPresets: PIPELINE_DEBUG_PRESETS,
+      gradeParams: PIPELINE_GRADE,
+      convertAny: convertAny,
+      eval: evalPipeline,
+      evalPixel: evalPipelinePixel
+    }
   };
 });

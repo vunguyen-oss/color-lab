@@ -275,6 +275,25 @@
       Math.max.apply(null, zz) === 63 ? 1 : 0, 1, 0);
     add(m4, 'quantize 0.5 at 8-bit', COMP.quantize(0.5, 8), 128 / 255, 1e-12);
 
+    var pSec = section('Pipeline evaluator', 'Canonical 10-stage chain, log/linear file clipping, RRT+ODT equivalence and all four broken debug chains.');
+    var P = C.pipeline;
+    var pipeValid = P.eval(P.order, [0.18, 0.18, 0.18]);
+    add(pSec, 'Canonical pipeline is healthy', !!pipeValid.healthy, true, 0);
+    add(pSec, 'Canonical pipeline has zero warnings', pipeValid.warnings.length, 0, 0);
+    var pipeHot = P.eval(P.order, [24, 19, 13]);
+    add(pSec, 'IDT recovers HDR window without clip', pipeHot.slots[4].outState.rgb[0] > 23.5, true, 0);
+    var pipeNoLog = P.eval(['scene', 'sensor', 'file', 'idt', 'working', 'grade', 'rrt', 'odt', 'display'], [24, 19, 13]);
+    add(pSec, 'Linear file without log clips highlights', !!pipeNoLog.slots[2].clipped, true, 0);
+    P.debugPresets.forEach(function (preset) {
+      var res = P.eval(preset.slots, [0.18, 0.18, 0.18]);
+      add(pSec, 'Debug flags warning · ' + preset.id, !res.healthy && res.warnings.length > 0, true, 0);
+    });
+    var rrtOdtOut = P.eval(['rrt', 'odt'], [0.18, 0.5, 1.2]).final.rgb;
+    var rrtOdtRef = C.gamutMapSRGBImage(C.toneMap([0.18, 0.5, 1.2], 'aces')).rgb.map(function (v) {
+      return C.srgb.encode(C.clamp(v, 0, 1));
+    });
+    add(pSec, 'RRT + ODT matches Hill ACES + sRGB encode', rrtOdtOut, rrtOdtRef, 1e-6);
+
     return sections;
   }
 

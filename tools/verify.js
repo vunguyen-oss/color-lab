@@ -249,6 +249,29 @@ check('zigzag covers all 64 coefficients',
   Math.max.apply(null, COMP.zigzag) === 63 ? 1 : 0, 1, 0);
 check('quantize 0.5 at 8-bit', COMP.quantize(0.5, 8), 128 / 255, 1e-12);
 
+console.log('\n== Pipeline evaluator (Module 0) ==');
+const P = CL.pipeline;
+const pipeValid = P.eval(P.order, [0.18, 0.18, 0.18]);
+check('canonical pipeline is healthy', !!pipeValid.healthy, true, 0);
+check('canonical pipeline zero warnings', pipeValid.warnings.length, 0, 0);
+
+const pipeHot = P.eval(P.order, [24, 19, 13]);
+check('IDT recovers HDR window without clip', pipeHot.slots[4].outState.rgb[0] > 23.5, true, 0);
+
+const pipeNoLog = P.eval(['scene', 'sensor', 'file', 'idt', 'working', 'grade', 'rrt', 'odt', 'display'], [24, 19, 13]);
+check('linear file without log clips highlights', pipeNoLog.slots[2].clipped, true, 0);
+
+P.debugPresets.forEach(function (preset) {
+  const res = P.eval(preset.slots, [0.18, 0.18, 0.18]);
+  check('debug preset flags warning: ' + preset.id, !res.healthy && res.warnings.length > 0, true, 0);
+});
+
+const rrtOdtDiff = Math.max.apply(null, P.eval(['rrt', 'odt'], [0.18, 0.5, 1.2]).final.rgb.map(function (v, i) {
+  const ref = CL.srgb.encode(CL.clamp(CL.gamutMapSRGBImage(CL.toneMap([0.18, 0.5, 1.2], 'aces')).rgb[i], 0, 1));
+  return Math.abs(v - ref);
+}));
+check('RRT + ODT matches Hill ACES + sRGB encode', rrtOdtDiff, 0, 1e-6);
+
 console.log('\n== Summary ==');
 console.log(`PASS ${pass}   FAIL ${fail}`);
 if (fail) {
