@@ -3,21 +3,21 @@
   'use strict';
   var CL = root.CL = root.CL || {};
 
-  // Tightened X-layout [-9.5 .. +10.5] across 3 physical studio zones:
-  //   Zone 1 (On Set & Exploded Camera): slots 0..1
-  //   Zone 2 (Inside the Machine / Compute Bay): slots 2..8
+  // Tightened X-layout [-9.7 .. +10.55] across 3 physical studio zones:
+  //   Zone 1 (On Set & Inside Camera: 01 Set, 02 Sensor, 03 Log ISP, 04 File card): slots 0..3
+  //   Zone 2 (Inside the Computer / Post-Production: 05 IDT .. 09 ODT): slots 4..8
   //   Zone 3 (Grading Suite Monitor): slot 9
   var SLOT_POSITIONS = [
-    [-9.5, -0.55,  0.24], // 0: 01 Scene light (On Set)
-    [-6.3, -0.45,  0.12], // 1: 02 Sensor (Exploded Camera)
-    [-3.4, -0.68, -0.28], // 2: 03 Log encode (ISP + log ribbon)
-    [-1.5, -0.68, -0.36], // 3: 04 File (CFexpress/SSD)
-    [ 0.4, -0.58,  0.08], // 4: 05 IDT (Matrix prism gate)
-    [ 2.3, -0.48,  0.28], // 5: 06 ACEScg (3D RGB gamut lattice)
-    [ 4.2, -0.58,  0.34], // 6: 07 Comp / grade (3 trackballs + ACEScct loop)
-    [ 6.0, -0.62,  0.00], // 7: 08 RRT (3D S-curve chute)
-    [ 7.9, -0.65, -0.18], // 8: 09 ODT (3-way display splitter)
-    [10.5, -0.42, -0.05]  // 9: 10 Display (Studio reference monitor)
+    [-9.70, -0.55,  0.24], // 0: 01 Scene light (On Set)
+    [-6.80, -0.45,  0.12], // 1: 02 Sensor (Inside Camera: lens + silicon Bayer die)
+    [-4.40, -0.68, -0.06], // 2: 03 Log encode (Inside Camera: internal ISP chip)
+    [-2.40, -0.68, -0.10], // 3: 04 File (Inside Camera: CFexpress / memory card)
+    [ 0.45, -0.58,  0.08], // 4: 05 IDT (Inside Computer: ingest / matrix prism gate)
+    [ 2.35, -0.48,  0.28], // 5: 06 ACEScg (Inside Computer: 3D RGB gamut lattice)
+    [ 4.25, -0.58,  0.34], // 6: 07 Comp / grade (Inside Computer: trackballs + ACEScct)
+    [ 6.05, -0.62,  0.00], // 7: 08 RRT (Inside Computer: 3D S-curve chute)
+    [ 7.95, -0.65, -0.18], // 8: 09 ODT (Inside Computer: 3-way display splitter)
+    [10.55, -0.42, -0.05]  // 9: 10 Display (Studio reference monitor)
   ];
 
   // Tailored close-up framing per stage (offset from object center + look offset)
@@ -35,8 +35,8 @@
   };
 
   var CAMERA_PRESETS = {
-    full:    { pos: [-1.4, 3.75, 17.5], target: [0.55, -0.78, 0.0] },
-    scene:   { pos: [-5.6, 2.55,  8.2], target: [-5.4, -0.48, 0.1] },
+    full:    { pos: [-1.2, 3.85, 17.8], target: [0.45, -0.78, 0.0] },
+    scene:   { pos: [-5.6, 2.75,  9.6], target: [-5.8, -0.50, 0.05] },
     display: { pos: [ 8.1, 2.15,  7.0], target: [ 9.2, -0.50, -0.1] }
   };
 
@@ -302,25 +302,36 @@
       return g;
     }
 
-    // Zone 1: On Set & Exploded Camera
-    var zone1 = makeDeck(-7.9, 0.18, 6.2, 4.4, 0x57d9a3);
+    // Zone 1: On Set & Inside the Camera (01 Set, 02 Sensor, 03 Log ISP, 04 File Card)
+    var zone1 = makeDeck(-6.2, 0.06, 9.6, 4.4, 0x57d9a3);
     var markMat = new THREE.MeshBasicMaterial({ color: 0x26443d, transparent: true, opacity: 0.55 });
     var mark1 = new THREE.Mesh(new THREE.RingGeometry(0.88, 0.94, 32), markMat);
     mark1.rotation.x = -Math.PI / 2;
-    mark1.position.set(-1.6, 0.125, 0.06);
+    mark1.position.set(-3.5, 0.125, 0.18);
     zone1.add(mark1);
+
+    // Subtle amber enclosure on Zone 1 visually grouping 02 Sensor + 03 Log ISP + 04 Memory Card inside Camera
+    var camBoxPts = [
+      new THREE.Vector3(-1.70, 0.126, -1.05), new THREE.Vector3( 4.45, 0.126, -1.05),
+      new THREE.Vector3( 4.45, 0.126, -1.05), new THREE.Vector3( 4.45, 0.126,  1.05),
+      new THREE.Vector3( 4.45, 0.126,  1.05), new THREE.Vector3(-1.70, 0.126,  1.05),
+      new THREE.Vector3(-1.70, 0.126,  1.05), new THREE.Vector3(-1.70, 0.126, -1.05)
+    ];
+    zone1.add(new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(camBoxPts),
+      new THREE.LineBasicMaterial({ color: 0xffb454, transparent: true, opacity: 0.34 })
+    ));
     scene.add(zone1);
 
-    // Zone 2: Inside the Machine / Compute Bay
-    var zone2 = makeDeck(2.25, -0.02, 13.3, 4.6, 0x3b6d8c);
+    // Zone 2: Studio Computer / Post-Production Compute Bay (05 IDT -> 09 ODT)
+    var zone2 = makeDeck(4.30, -0.02, 9.5, 4.6, 0x3b6d8c);
     var tracePts = [
-      new THREE.Vector3(-5.65, 0.124, -0.28), new THREE.Vector3(-3.75, 0.124, -0.36),
-      new THREE.Vector3(-3.75, 0.124, -0.36), new THREE.Vector3(-1.85, 0.124,  0.08),
-      new THREE.Vector3(-1.85, 0.124,  0.08), new THREE.Vector3( 1.95, 0.124,  0.34),
-      new THREE.Vector3( 1.95, 0.124,  0.34), new THREE.Vector3( 3.75, 0.124,  0.00),
-      new THREE.Vector3( 3.75, 0.124,  0.00), new THREE.Vector3( 5.65, 0.124, -0.18),
-      new THREE.Vector3(-6.2,  0.124,  1.15), new THREE.Vector3( 6.1,  0.124,  1.15),
-      new THREE.Vector3(-6.2,  0.124, -1.30), new THREE.Vector3( 6.1,  0.124, -1.30)
+      new THREE.Vector3(-3.85, 0.124,  0.10), new THREE.Vector3(-1.95, 0.124,  0.30),
+      new THREE.Vector3(-1.95, 0.124,  0.30), new THREE.Vector3(-0.05, 0.124,  0.36),
+      new THREE.Vector3(-0.05, 0.124,  0.36), new THREE.Vector3( 1.75, 0.124,  0.02),
+      new THREE.Vector3( 1.75, 0.124,  0.02), new THREE.Vector3( 3.65, 0.124, -0.16),
+      new THREE.Vector3(-4.35, 0.124,  1.15), new THREE.Vector3( 4.20, 0.124,  1.15),
+      new THREE.Vector3(-4.35, 0.124, -1.30), new THREE.Vector3( 4.20, 0.124, -1.30)
     ];
     zone2.add(new THREE.LineSegments(
       new THREE.BufferGeometry().setFromPoints(tracePts),

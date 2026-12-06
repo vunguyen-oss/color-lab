@@ -62,14 +62,14 @@
         {
           id: 'log', name: 'Log encode', short: 'packs light for storage', side: 'storage',
           values: 'LogC3 / LogC4 / S-Log3 (0.0–1.0)',
-          body: 'Before saving to a memory card with limited bits (like 10-bit 0–1023 steps), the camera bends linear light through a logarithmic curve ("log encoding"). This squeezes bright highlights down and stretches shadows up so smooth gradients survive in a compact file. That is why raw log footage looks pale, flat, and washed out: it is shaped for efficient storage, not for viewing.',
-          why: 'Log is purely a transport container. As soon as footage enters your compositing or 3D app, an Input Device Transform (IDT) reverses this curve back to straight linear light.'
+          body: 'Still inside the camera’s processor (right behind the sensor), linear light gets bent through a logarithmic curve ("log encoding") before saving to a memory card with limited bits (such as 10-bit 0–1023). Note: when shooting Cinema RAW (ARRIRAW / RED R3D), the camera skips baking log in-camera and stores sensor RAW directly on the card so software handles log/debayering later.',
+          why: 'Log is purely a compact transport container inside the camera—so raw log footage looks pale and flat until an IDT in your computer reverses it back to linear light.'
         },
         {
           id: 'file', name: 'File', short: 'saved numbers + tag', side: 'storage',
           values: '0–1023 steps (10-bit) + color tag',
-          body: 'A video or image file only stores grid numbers—for example, integers from 0 to 1023—plus metadata tags saying which camera log curve and color gamut created them. Without that tag, a number like 400 could be dark linear light, mid-gray LogC3, or bright sRGB; the file numbers alone cannot tell you.',
-          why: 'If you drop linear HDR light straight into an integer file without log encoding first, anything brighter than 1.0 gets chopped off at 1023 forever. Proper tagging lets downstream tools decode the numbers accurately.'
+          body: 'Written onto the memory card inside the camera (and then carried to your workstation), a file stores grid integers—like 0 to 1023—plus metadata tags saying which camera log curve and gamut created them. Without that tag, a number like 400 could be dark linear light, mid-gray LogC3, or bright sRGB; the pixel numbers alone cannot tell you.',
+          why: 'Once the memory card leaves the camera and enters the studio computer, the IDT relies on those metadata tags to decode the numbers accurately.'
         },
         {
           id: 'idt', name: 'IDT', short: 'camera → pipeline space', side: 'scene',

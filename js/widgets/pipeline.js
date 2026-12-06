@@ -106,7 +106,7 @@
         '      <span class="label">View</span>',
         '      <div class="preset-row" id="pipe-presets">',
         '        <button class="btn btn-small active" data-preset="full" type="button">Full Path</button>',
-        '        <button class="btn btn-small" data-preset="scene" type="button">Set → ACEScg</button>',
+        '        <button class="btn btn-small" data-preset="scene" type="button">Set &amp; Camera</button>',
         '        <button class="btn btn-small" data-preset="display" type="button">Output → Screen</button>',
         '      </div>',
         '      <label class="switch" title="Smoothly fly the camera close to whichever stage you pick">',
@@ -120,15 +120,21 @@
         '  <div class="p3d-stage" id="p3d-stage">',
         '    <div class="p3d-viewport" id="p3d-viewport"></div>',
         '    <div class="p3d-hud">',
-        '      <div class="pipeline-legend p3d-legend">',
-        '        <span><i class="dot scene"></i> Scene light (linear)</span>',
-        '        <span><i class="dot storage"></i> File storage (log)</span>',
+        '      <div class="pipeline-legend p3d-legend" title="Top colored strip shows pixel math/domain, not physical location">',
+        '        <span><i class="dot scene"></i> Linear light (domain)</span>',
+        '        <span><i class="dot storage"></i> Packed log file (storage)</span>',
         '        <span><i class="dot display"></i> Screen output (sRGB)</span>',
         '      </div>',
         '      <div class="p3d-orbit-hint">Drag to rotate · Scroll to zoom · Click any 3D object</div>',
         '    </div>',
         '  </div>',
         '',
+        '  <div class="pipe-zones" aria-hidden="true">',
+        '    <div class="pipe-zone-tag is-set">On set</div>',
+        '    <div class="pipe-zone-tag is-cam">Inside camera · Sensor → Log ISP → Card</div>',
+        '    <div class="pipe-zone-tag is-comp">Studio computer · IDT → ACEScg → Grade → View</div>',
+        '    <div class="pipe-zone-tag is-disp">Screen</div>',
+        '  </div>',
         '  <div class="pipe-slots" id="pipe-slots" role="list" aria-label="Pipeline slots"></div>',
         '',
         '  <div class="pipe-workbench" id="pipe-workbench" hidden>',
@@ -613,8 +619,14 @@
         }
 
         var s = stageMap[stageId];
-        var sideLabel = s.side === 'scene' ? 'scene-referred (real light)' :
-                        s.side === 'storage' ? 'storage / file transport' : 'display-referred (screen)';
+        var placeNote = (stageId === 'scene') ? 'On set'
+          : (stageId === 'sensor' || stageId === 'log' || stageId === 'file') ? 'Inside camera'
+          : (stageId === 'display') ? 'Grading monitor'
+          : 'Studio computer';
+        var sideLabel = placeNote + ' · ' + (
+          s.side === 'scene' ? 'scene-referred (linear light)' :
+          s.side === 'storage' ? 'log / file storage domain' : 'display-referred (screen)'
+        );
 
         var editControls = '';
         if (mode !== 'explore') {
