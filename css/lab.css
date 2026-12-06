@@ -1914,6 +1914,188 @@ input[type="range"]::-moz-range-thumb {
 .ab-title b { color: var(--text); font-size: 11px; }
 .ab-title.right { justify-content: flex-end; }
 
+/* ---- File Metadata Header Inspector (Module 06) ------------------------- */
+
+.meta-demo { margin-top: 16px; }
+
+.meta-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.meta-controls .segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.meta-banner {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.meta-banner.ok {
+  border-color: rgba(87, 217, 163, 0.3);
+  background: linear-gradient(90deg, rgba(87, 217, 163, 0.08), transparent);
+}
+.meta-banner.warn {
+  border-color: rgba(255, 180, 84, 0.32);
+  background: linear-gradient(90deg, rgba(255, 180, 84, 0.09), transparent);
+}
+
+.meta-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.95fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.meta-header-box {
+  min-width: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(5, 8, 12, 0.65);
+  overflow: hidden;
+}
+
+.meta-file-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.025);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text);
+}
+.meta-file-kind { color: var(--faint); font-size: 9.5px; }
+
+.meta-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.meta-row {
+  display: grid;
+  grid-template-columns: minmax(118px, 0.9fr) minmax(110px, 1.05fr) minmax(0, 1.35fr);
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  line-height: 1.45;
+  align-items: start;
+}
+.meta-row:last-child { border-bottom: none; }
+.meta-row.is-warn { background: rgba(255, 180, 84, 0.06); }
+
+.meta-key {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.meta-val {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: 2px 6px;
+  overflow-wrap: anywhere;
+}
+.meta-row.is-warn .meta-val {
+  color: var(--amber);
+  border-color: rgba(255, 180, 84, 0.35);
+  background: rgba(255, 180, 84, 0.1);
+}
+.meta-meaning { color: var(--muted); font-size: 11px; }
+
+.meta-payload-note {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.015);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--faint);
+  line-height: 1.45;
+}
+
+.meta-side {
+  min-width: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.meta-plates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.meta-explain {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ---- Inline real header examples in Pipeline Stage 04 (File) ----------- */
+
+.pipe-file-tags {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line-soft);
+  background: rgba(5, 8, 12, 0.55);
+}
+.pipe-file-tags-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pipe-file-tags-head .label { color: var(--amber); }
+.pipe-file-examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pipe-tag-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  padding: 7px 8px;
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+.pipe-tag-title {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.pipe-tag-code {
+  display: block;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .ab-wrap { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 
 .tm-bottom {
@@ -2500,6 +2682,8 @@ input[type="range"]::-moz-range-thumb {
   .cie-layout { grid-template-columns: 1fr; }
   .readout-panel { position: static; }
   .ocio-layout { grid-template-columns: 1fr; }
+  .meta-layout { grid-template-columns: 1fr; }
+  .pipe-file-examples { grid-template-columns: 1fr; }
   .tm-bottom { grid-template-columns: 1fr; }
   .grade-bottom { grid-template-columns: 1fr; }
   .grade-grid { grid-template-columns: 1fr; }
@@ -2573,6 +2757,8 @@ input[type="range"]::-moz-range-thumb {
   .pipe-cam-group { margin-left: 0; }
   .pipe-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pipe-plates { grid-template-columns: 1fr; }
+  .meta-plates { grid-template-columns: 1fr; }
+  .meta-row { grid-template-columns: 1fr; gap: 4px; }
   .pipe-swatches { grid-template-columns: 1fr; }
   .pipe-slot-actions { margin-left: 0; width: 100%; }
 }

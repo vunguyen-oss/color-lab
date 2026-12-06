@@ -637,6 +637,32 @@
             esc(inExp.domain + ' · ' + inExp.tf + ' · ' + inExp.gamut) + '</div>';
         }
 
+        var fileExampleHtml = '';
+        if (stageId === 'file') {
+          fileExampleHtml = [
+            '<div class="pipe-file-tags">',
+            '  <div class="pipe-file-tags-head">',
+            '    <span class="label">What file metadata tags actually look like</span>',
+            '    <a class="btn btn-small" href="#/ocio">Inspect interactive file headers →</a>',
+            '  </div>',
+            '  <div class="pipe-file-examples">',
+            '    <div class="pipe-tag-card">',
+            '      <div class="pipe-tag-title">Camera (.mxf)</div>',
+            '      <code class="pipe-tag-code">Transfer: LogC3 (EI 800)<br>Primaries: ARRI AWG3<br>WhiteBal: 5600K</code>',
+            '    </div>',
+            '    <div class="pipe-tag-card">',
+            '      <div class="pipe-tag-title">Video (.mp4 colr)</div>',
+            '      <code class="pipe-tag-code">primaries: 1 (bt709)<br>transfer: 1 (bt709) / 16 (PQ)<br>range: 0 (tv 16–235)</code>',
+            '    </div>',
+            '    <div class="pipe-tag-card">',
+            '      <div class="pipe-tag-title">VFX (.exr header)</div>',
+            '      <code class="pipe-tag-code">channels: R,G,B (16f)<br>chromaticities: AP1 D60<br>compression: piz</code>',
+            '    </div>',
+            '  </div>',
+            '</div>'
+          ].join('\n');
+        }
+
         detailEl.innerHTML = [
           '<div class="stage-detail-head">',
           '  <div class="stage-index">' + String(selectedSlot + 1).padStart(2, '0') + '</div>',
@@ -649,6 +675,7 @@
           '</div>',
           diagHtml,
           '<p>' + esc(s.body) + '</p>',
+          fileExampleHtml,
           '<div class="why"><span>Why it matters</span>' + esc(s.why) + '</div>'
         ].join('\n');
 

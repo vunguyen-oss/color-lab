@@ -425,7 +425,8 @@
       tryThis: [
         'Switch the OCIO config from <strong>Studio</strong> to <strong>CG</strong>. Notice how the CG config omits camera-log inputs, forcing the ARRI LogC3 plate to decode with the wrong tag.',
         'Switch the working space between <strong>ACEScg (AP1)</strong> and <strong>ACES2065-1 (AP0)</strong>. Notice that the final display image stays identical because both represent the same scene.',
-        'Change the View transform from <strong>ACES 1.0 SDR-video</strong> to <strong>Raw (no view)</strong> to see what un-tone-mapped scene-linear values look like on screen.'
+        'Change the View transform from <strong>ACES 1.0 SDR-video</strong> to <strong>Raw (no view)</strong> to see what un-tone-mapped scene-linear values look like on screen.',
+        'In <strong>File metadata tags</strong> below, click through <strong>MP4</strong>, <strong>ARRI MXF</strong>, <strong>OpenEXR</strong>, and <strong>PNG</strong>, then toggle <strong>Simulate missing / wrong tag</strong> to see exact header fields and how one broken tag distorts the picture.'
       ],
       quiz: [
         {
