@@ -250,7 +250,7 @@
         tableEl.innerHTML =
           '<div class="table-caption"><b>' + fmtNum(scene) + '</b> scene-linear · <b>' +
           fmtSigned(probeStops) + '</b> stops from 18% gray</div>' +
-          '<table class="data-table"><thead><tr><th>Curve</th><th>Encoded</th><th>vs sRGB</th><th>8-bit</th><th>10-bit</th></tr></thead>' +
+          '<table class="data-table"><thead><tr><th>Curve</th><th class="num">Encoded</th><th class="num">vs sRGB</th><th class="num">8-bit</th><th class="num">10-bit</th></tr></thead>' +
           '<tbody>' + rows + '</tbody></table>';
       }
 
@@ -428,7 +428,7 @@
         }).join('');
         hdrTableEl.innerHTML =
           '<div class="table-caption">PQ is absolute luminance; HLG is relative scene light. The x-axes are not the same.</div>' +
-          '<table class="data-table"><thead><tr><th>Curve</th><th>Domain</th><th>Input</th><th>Encoded</th><th>8-bit</th><th>10-bit</th></tr></thead>' +
+          '<table class="data-table"><thead><tr><th>Curve</th><th>Domain</th><th>Input</th><th class="num">Encoded</th><th class="num">8-bit</th><th class="num">10-bit</th></tr></thead>' +
           '<tbody>' + rows + '</tbody></table>';
       }
 

@@ -374,7 +374,7 @@
         (s.rows.length - failCount) + ' / ' + s.rows.length + '</span></div>' +
         '<p class="st-note">' + esc(s.note) + '</p>' +
         '<div class="table-wrap"><table class="data-table st-table"><thead><tr>' +
-        '<th>Test</th><th>Actual</th><th>Expected</th><th>Error</th><th>Tol</th><th></th>' +
+        '<th>Test</th><th class="num">Actual</th><th class="num">Expected</th><th class="num">Error</th><th class="num">Tol</th><th></th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div></section>';
     }).join('');
 

@@ -83,7 +83,7 @@
         }).join('');
 
         tableEl.innerHTML =
-          '<thead><tr><th>Space</th><th>R</th><th>G</th><th>B</th><th></th></tr></thead>' +
+          '<thead><tr><th>Space</th><th class="num">R</th><th class="num">G</th><th class="num">B</th><th></th></tr></thead>' +
           '<tbody>' + rows + '</tbody>';
 
         diagram.pointOut = mapped.clipped;
