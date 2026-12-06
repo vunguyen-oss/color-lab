@@ -8,20 +8,11 @@
   var W = 480, H = 270;
   var RW = 240, RH = 135;
 
-  var REC2020_SPACE = {
-    toXYZ: C.rgbToXYZMatrix({ r: [0.708, 0.292], g: [0.170, 0.797], b: [0.131, 0.046] }, C.white.D65)
-  };
-  REC2020_SPACE.fromXYZ = C.mat3Inv(REC2020_SPACE.toXYZ);
-
   function ap1ToRec2020(rgb) {
-    var xyz60 = C.rgbToXYZ(rgb, 'ap1');
-    var xyz65 = C.adaptXYZ(xyz60, 'D60', 'D65');
-    return C.mat3Apply(REC2020_SPACE.fromXYZ, xyz65);
+    return C.convert(rgb, 'ap1', 'rec2020');
   }
   function rec2020ToAp1(rgb) {
-    var xyz65 = C.mat3Apply(REC2020_SPACE.toXYZ, rgb);
-    var xyz60 = C.adaptXYZ(xyz65, 'D65', 'D60');
-    return C.xyzToRgb(xyz60, 'ap1');
+    return C.convert(rgb, 'rec2020', 'ap1');
   }
 
   // Exact quadratic inverse of C.hill.aces (ACES 1.x RRT+ODT fit):

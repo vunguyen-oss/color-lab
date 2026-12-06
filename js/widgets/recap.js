@@ -1,4 +1,4 @@
-/* Color Lab — Module 11: Recap quiz + progress dashboard */
+/* Color Lab — Module 12: Recap quiz + progress dashboard */
 (function (root) {
   'use strict';
   var CL = root.CL = root.CL || {};
@@ -679,6 +679,42 @@
       ],
       answer: 0,
       why: 'The histogram plots the distribution of scene luminance in stops. Sliding exposure shifts all those pixel values left or right under the curve so you can see whether bright pixels sit on the shoulder roll-off or hit the hard clip ceiling.'
+    },
+    {
+      module: 'odt',
+      q: 'Why does skipping the ODT and sending raw linear RRT pixels straight to a standard monitor make shadows crush dark and colors shift?',
+      choices: [
+        'The RRT output is still linear AP1 with no sRGB/gamma encoding curve and no primary adaptation matrix for your monitor hardware',
+        'The ODT is responsible for adding exposure gain above 1.0',
+        'Raw RRT pixels revert back into LogC3 integers',
+        'Monitors require 4:2:0 chroma subsampling before illuminating pixels'
+      ],
+      answer: 0,
+      why: 'The RRT only compresses dynamic range into an idealized device-independent linear image (in AP1). Without the ODT to adapt primaries (AP1 → Rec.709 D65) and apply the display OETF (sRGB/Gamma/PQ), shadows fall too dark on a computer monitor and hues shift.'
+    },
+    {
+      module: 'odt',
+      q: 'Comparing two Nuke Viewer ODTs on a standard D65 computer display, what makes Rec.709 Broadcast TV and sRGB (D60 Sim.) look different from standard sRGB (ACES)?',
+      choices: [
+        'Rec.709 Broadcast uses a deeper shadow toe (4.5× vs. sRGB’s 12.92×) giving punchier shadows, while sRGB (D60 Sim.) leaves ACES D60 white unadapted so whites look warm/creamy',
+        'Rec.709 Broadcast disables the RRT highlight shoulder, while sRGB (D60 Sim.) switches to PQ 1,000 nits',
+        'Both run different creative Show LUTs after the ODT',
+        'Only Rec.709 Broadcast converts into AP1 working space'
+      ],
+      answer: 0,
+      why: 'Each ODT mixes gamut adaptation, white-point adaptation (Bradford D60→D65 vs. leaving D60 unadapted for warm cinema paper white), transfer curve (sRGB vs. BT.709 / Gamma 2.4 vs. PQ), and peak nits for the target hardware.'
+    },
+    {
+      module: 'odt',
+      q: 'When viewing a raw HDR10 / PQ (1,000 nit) ODT file directly on a regular SDR laptop monitor without HDR tone-mapping, why does the image look flat and washed out?',
+      choices: [
+        'PQ encodes absolute nits up to 10,000 nits (placing 100-nit white around 0.508 and 1,000-nit peaks near 0.752), which an SDR sRGB monitor treats as dim gray midtones',
+        'PQ clips every bright highlight directly at code 1.0',
+        'HDR10 files discard green chroma channels before encoding',
+        'PQ converts scene light into linear negative values'
+      ],
+      answer: 0,
+      why: 'ST 2084 PQ is an absolute HDR transfer curve anchored to 10,000 nits, so an HDR10 signal puts dark shadows and midtones far higher up the 0–1 code range than sRGB while capping a 1,000-nit highlight around 0.752—making raw PQ codes look gray and washed out on an SDR screen.'
     },
     {
       module: 'grade',

@@ -48,7 +48,7 @@
       var demo = [
         '<div class="demo panel tonemap-demo">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive</div><h2>How five tone mappers compress bright highlights</h2></div>',
+        '    <div><div class="label">Interactive · Layer 6A (RRT / Tone Curve)</div><h2>How five RRT tone mappers compress bright highlights</h2></div>',
         '    <div class="demo-controls"><button class="btn" id="tm-reset">Reset</button></div>',
         '  </div>',
         '  <div class="tm-controls">',
@@ -273,6 +273,27 @@
         renderAll();
       });
 
+      function onDeepLoad(e) {
+        var d = e && e.detail;
+        if (!d || d.modId !== 'tonemap') return;
+        if (d.actionId === 'toe-shoulder') {
+          opA = 'aces'; opB = 'clip'; exposure = 2.0; split = 0.5;
+        } else if (d.actionId === 'hue-skew') {
+          opA = 'aces'; opB = 'agx'; exposure = 2.5; split = 0.5;
+        } else {
+          return;
+        }
+        aSel.value = opA; bSel.value = opB;
+        expEl.value = exposure; splitEl.value = split;
+        expVal.textContent = (exposure >= 0 ? '+' : '') + exposure.toFixed(1) + ' stops';
+        splitVal.textContent = Math.round(split * 100) + '%';
+        renderAll();
+        var topCard = view.querySelector('.tonemap-demo');
+        if (topCard && topCard.scrollIntoView) topCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      view.addEventListener('colorlab:deep-load', onDeepLoad);
+
       function onResize() {
         if (resizeRaf) return;
         resizeRaf = requestAnimationFrame(function () {
@@ -288,6 +309,7 @@
       renderAll();
 
       return function cleanup() {
+        view.removeEventListener('colorlab:deep-load', onDeepLoad);
         window.removeEventListener('resize', onResize);
         if (raf) cancelAnimationFrame(raf);
         if (resizeRaf) cancelAnimationFrame(resizeRaf);

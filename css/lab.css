@@ -1345,6 +1345,14 @@ input[type="range"]::-moz-range-thumb {
   .deep-fig canvas { min-width: 780px; }
 }
 
+.deep-actions { margin-top: 12px; }
+.deep-load-btn {
+  color: var(--accent);
+  border-color: rgba(76, 194, 255, 0.35);
+  background: rgba(76, 194, 255, 0.08);
+}
+.deep-load-btn:hover { background: rgba(76, 194, 255, 0.15); }
+
 .deep-check { margin-top: 14px; border-top: 1px dashed var(--line-soft); padding-top: 10px; }
 .deep-check summary { font-family: var(--mono); font-size: 10.5px; color: var(--accent); cursor: pointer; list-style: none; }
 .deep-check summary::-webkit-details-marker { display: none; }
@@ -2351,6 +2359,168 @@ input[type="range"]::-moz-range-thumb {
   overflow-wrap: anywhere;
 }
 
+/* ---- Pipeline Stage Module Jump Link ------------------------------------- */
+.pipe-jump-row { margin: 10px 0 4px; }
+
+/* ---- Module 08: Display Output (ODT) ----------------------------------- */
+.odt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.odt-step-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.odt-target-wrap { margin-bottom: 12px; }
+.odt-target-wrap > .label { display: block; margin-bottom: 7px; }
+.odt-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.odt-target-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.odt-target-btn:hover {
+  border-color: #2e4657;
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--text);
+}
+.odt-target-btn.on {
+  border-color: rgba(76, 194, 255, 0.5);
+  background: rgba(76, 194, 255, 0.11);
+}
+.odt-target-btn b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.odt-target-btn.on b { color: var(--accent); }
+.odt-target-btn span {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.odt-honest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.odt-honest.ok {
+  border-color: rgba(87, 217, 163, 0.3);
+  background: linear-gradient(90deg, rgba(87, 217, 163, 0.07), transparent);
+}
+.odt-honest.warn {
+  border-color: rgba(255, 180, 84, 0.32);
+  background: linear-gradient(90deg, rgba(255, 180, 84, 0.08), transparent);
+}
+.odt-honest p { margin: 0; flex: 1 1 240px; min-width: 0; }
+
+.odt-probe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.odt-stages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.odt-stage-card {
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  background: rgba(5, 8, 12, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.odt-stage-card.is-warn {
+  border-color: rgba(255, 180, 84, 0.35);
+  background: rgba(255, 180, 84, 0.055);
+}
+.odt-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+}
+.odt-stage-body {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.odt-stage-body > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.odt-stage-body code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.odt-stage-body small {
+  font-size: 10.5px;
+  color: var(--faint);
+  line-height: 1.35;
+}
+.odt-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.odt-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  color: var(--faint);
+  font-size: 13px;
+}
+
 /* ---- Gamma Power Curve Lab & Big-Picture Overview (Module 03) ---------- */
 
 .tf-overview {
@@ -3087,6 +3257,9 @@ input[type="range"]::-moz-range-thumb {
   .ocio-layout { grid-template-columns: 1fr; }
   .meta-layout { grid-template-columns: 1fr; }
   .nuke-layout { grid-template-columns: 1fr; }
+  .odt-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .odt-stages { grid-template-columns: 1fr; }
+  .odt-arrow { display: none; }
   .tf-overview { grid-template-columns: 1fr; }
   .gamma-layout { grid-template-columns: 1fr; }
   .pipe-file-examples { grid-template-columns: 1fr; }
@@ -3168,6 +3341,7 @@ input[type="range"]::-moz-range-thumb {
   .meta-row { grid-template-columns: 1fr; gap: 4px; }
   .pipe-swatches { grid-template-columns: 1fr; }
   .pipe-slot-actions { margin-left: 0; width: 100%; }
+  .odt-targets { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

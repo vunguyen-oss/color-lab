@@ -272,6 +272,25 @@ const rrtOdtDiff = Math.max.apply(null, P.eval(['rrt', 'odt'], [0.18, 0.5, 1.2])
 }));
 check('RRT + ODT matches Hill ACES + sRGB encode', rrtOdtDiff, 0, 1e-6);
 
+console.log('\n== Display Output / ODT (Module 8) ==');
+check('Rec.2020 white -> XYZ D65', CL.mat3Apply(CL.spaces.rec2020.toXYZ, [1, 1, 1]), [0.95047, 1.0, 1.08883], 1e-4);
+const odtSrgb = CL.odt.eval([0.18, 0.5, 1.2], { rrtMode: 'aces', odtId: 'srgb' }).odt.rgb;
+const odtSrgbRef = CL.gamutMapSRGBImage(CL.toneMap([0.18, 0.5, 1.2], 'aces')).rgb.map(function (v) {
+  return CL.srgb.encode(CL.clamp(v, 0, 1));
+});
+check('ODT sRGB matches Hill ACES + sRGB encode', odtSrgb, odtSrgbRef, 1e-6);
+check('ODT Missing equals raw linear RRT',
+  CL.odt.eval([0.18, 0.18, 0.18], { rrtMode: 'aces', odtId: 'missing' }).odt.rgb,
+  CL.rrt([0.18, 0.18, 0.18], 'aces'), 1e-12);
+const r709Gray = CL.odt.eval([0.18, 0.18, 0.18], { rrtMode: 'aces', odtId: 'rec709_24' }).odt.rgb[0];
+const srgbGray = CL.odt.eval([0.18, 0.18, 0.18], { rrtMode: 'aces', odtId: 'srgb' }).odt.rgb[0];
+check('ODT Rec.709 has punchier shadows than sRGB', r709Gray < srgbGray, true, 0);
+const d60White = CL.odt.eval([1.0, 1.0, 1.0], { rrtMode: 'aces', odtId: 'srgb_d60' }).odt.rgb;
+check('ODT D60 Sim keeps warm white R > G > B', d60White[0] > d60White[1] && d60White[1] > d60White[2], true, 0);
+const pqHot = CL.odt.eval([16, 12, 8], { rrtMode: 'aces', odtId: 'pq_hdr' }).odt.rgb[0];
+check('ODT PQ 1,000 nit hot window in [0.74, 0.76]', pqHot > 0.74 && pqHot < 0.76, true, 0);
+check('Bypass RRT clips HDR highlights at 1.0', CL.rrt([16, 12, 8], 'bypass'), [1, 1, 1], 1e-12);
+
 console.log('\n== Summary ==');
 console.log(`PASS ${pass}   FAIL ${fail}`);
 if (fail) {

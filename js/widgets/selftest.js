@@ -294,8 +294,24 @@
     });
     add(pSec, 'RRT + ODT matches Hill ACES + sRGB encode', rrtOdtOut, rrtOdtRef, 1e-6);
 
+    var odtSec = section('Display Output (ODT · Module 8)', 'Rec.2020 gamut math, RRT bypass vs ACES fit, and all 6 display targets.');
+    add(odtSec, 'Rec.2020 white -> XYZ D65', C.mat3Apply(C.spaces.rec2020.toXYZ, [1, 1, 1]), [0.95047, 1.0, 1.08883], 1e-4);
+    add(odtSec, 'ODT sRGB matches Hill ACES + sRGB encode',
+      C.odt.eval([0.18, 0.5, 1.2], { rrtMode: 'aces', odtId: 'srgb' }).odt.rgb, rrtOdtRef, 1e-6);
+    add(odtSec, 'ODT Missing equals raw linear RRT',
+      C.odt.eval([0.18, 0.18, 0.18], { rrtMode: 'aces', odtId: 'missing' }).odt.rgb,
+      C.rrt([0.18, 0.18, 0.18], 'aces'), 1e-12);
+    add(odtSec, 'ODT Rec.709 has punchier 18% shadows than sRGB',
+      C.odt.eval([0.18, 0.18, 0.18], { rrtMode: 'aces', odtId: 'rec709_24' }).odt.rgb[0] <
+      C.odt.eval([0.18, 0.18, 0.18], { rrtMode: 'aces', odtId: 'srgb' }).odt.rgb[0], true, 0);
+    var d60W = C.odt.eval([1, 1, 1], { rrtMode: 'aces', odtId: 'srgb_d60' }).odt.rgb;
+    add(odtSec, 'ODT D60 Sim keeps warm white R > G > B', d60W[0] > d60W[1] && d60W[1] > d60W[2], true, 0);
+    var pqH = C.odt.eval([16, 12, 8], { rrtMode: 'aces', odtId: 'pq_hdr' }).odt.rgb[0];
+    add(odtSec, 'ODT PQ 1,000 nit hot window in [0.74, 0.76]', pqH > 0.74 && pqH < 0.76, true, 0);
+    add(odtSec, 'Bypass RRT clips HDR highlights at 1.0', C.rrt([16, 12, 8], 'bypass'), [1, 1, 1], 1e-12);
+
     var deep = section('Go deeper cards', 'Every teaching module carries optional depth; figures, checks and copy resolve.');
-    var teach = ['pipeline', 'light', 'vision', 'transfer', 'spaces', 'two-axes', 'ocio', 'tonemap', 'grade', 'sensor', 'compress'];
+    var teach = ['pipeline', 'light', 'vision', 'transfer', 'spaces', 'two-axes', 'ocio', 'tonemap', 'odt', 'grade', 'sensor', 'compress'];
     var figReg = (CL.deep && CL.deep.figures) || {};
     var deepTotal = 0;
     var checkTotal = 0;
@@ -303,7 +319,8 @@
     teach.forEach(function (id) {
       var blocks = (CL.lessons.content[id] && CL.lessons.content[id].deep) || [];
       deepTotal += blocks.length;
-      add(deep, id + ' · at least 3 cards', blocks.length >= 3, true, 0);
+      var minCards = id === 'tonemap' ? 2 : 3;
+      add(deep, id + ' · at least ' + minCards + ' cards', blocks.length >= minCards, true, 0);
 
       var shapes = blocks.every(function (b) {
         if (!b || !b.title) return false;
@@ -322,10 +339,10 @@
 
       blocks.forEach(function (b) { if (b.check) checkTotal++; });
     });
-    add(deep, 'teaching modules with depth', teach.length, 11, 0);
-    add(deep, 'total deep cards', deepTotal, 37, 0);
-    add(deep, 'cards with a self-check', checkTotal, 37, 0);
-    add(deep, 'figures wired to content', figTotal, 8, 0);
+    add(deep, 'teaching modules with depth', teach.length, 12, 0);
+    add(deep, 'total deep cards', deepTotal, 38, 0);
+    add(deep, 'cards with a self-check', checkTotal, 38, 0);
+    add(deep, 'figures wired to content', figTotal, 9, 0);
     add(deep, 'no local absolute paths in copy', JSON.stringify(CL.lessons.content).indexOf('3_Resources') === -1, true, 0);
 
     return sections;
@@ -345,7 +362,7 @@
     banner.innerHTML = '<div class="st-big">' + (failed ? failed + ' FAILED' : 'ALL ' + passed + ' ASSERTIONS PASS') + '</div>' +
       '<div class="st-sub">' + (failed
         ? 'Do not build on this math until the failures are fixed.'
-        : 'The M1–M4 gate is green. Modules 0–10 are using verified math.') + '</div>';
+        : 'The M1–M4 gate is green. Modules 0–11 are using verified math.') + '</div>';
 
     view.querySelector('#st-summary').innerHTML = [
       ['Assertions', all.length, ''],

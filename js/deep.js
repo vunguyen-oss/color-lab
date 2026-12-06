@@ -92,6 +92,13 @@
       '<p class="deep-a">' + esc(check.a || '') + '</p></details>';
   }
 
+  function actionBlock(action, modId) {
+    if (!action || !action.id) return '';
+    return '<div class="deep-actions"><button type="button" class="btn btn-small deep-load-btn"' +
+      ' data-deep-mod="' + esc(modId) + '" data-deep-action="' + esc(action.id) + '">' +
+      esc(action.label || 'Load in lab ↑') + '</button></div>';
+  }
+
   function render(content, modId) {
     var blocks = content && content.deep;
     if (!blocks || !blocks.length) {
@@ -121,6 +128,7 @@
         paragraphs(b.body),
         bullets(b.bullets),
         figureBlock(b.figure),
+        actionBlock(b.action, modId),
         checkBlock(b.check),
         '  </div>',
         '</details>'
@@ -163,6 +171,20 @@
       el.addEventListener('toggle', function () {
         el.classList.toggle('is-open', el.open);
         remember(el.getAttribute('data-deep'), +el.getAttribute('data-deep-idx'), el.open);
+      });
+    });
+
+    Array.prototype.forEach.call(scope.querySelectorAll('.deep-load-btn[data-deep-action]'), function (btn) {
+      if (btn.getAttribute('data-bound')) return;
+      btn.setAttribute('data-bound', '1');
+      btn.addEventListener('click', function () {
+        btn.dispatchEvent(new CustomEvent('colorlab:deep-load', {
+          bubbles: true,
+          detail: {
+            modId: btn.getAttribute('data-deep-mod'),
+            actionId: btn.getAttribute('data-deep-action')
+          }
+        }));
       });
     });
   }
@@ -701,6 +723,62 @@
 
     text(ctx, 'The config names every space and every path; the Read node picks the input;', 52, 316, COL.faint, '11px monospace');
     text(ctx, 'the display/view pair picks the output. No implicit conversions.', 52, 332, COL.faint, '11px monospace');
+  };
+
+  // 9. One RRT -> many hardware ODTs
+  FIGS.odt = function (ctx, W, H) {
+    var C = CL.color;
+    frame(ctx, W, H, 'One device-independent RRT → multiple hardware ODTs');
+    var sample = [16, 12, 8];
+    var rrt = C.rrt(sample, 'aces');
+
+    // Left: Master + RRT box
+    var sx = 48, sy = 122, sw = 188, sh = 104;
+    ctx.fillStyle = hexA(COL.green, 0.08);
+    roundRect(ctx, sx, sy, sw, sh, 10); ctx.fill();
+    ctx.strokeStyle = hexA(COL.green, 0.55); ctx.lineWidth = 1.5;
+    roundRect(ctx, sx, sy, sw, sh, 10); ctx.stroke();
+    text(ctx, 'ACEScg + RRT', sx + 14, sy + 28, COL.ink, 'bold 14px monospace');
+    text(ctx, 'In [16, 12, 8]', sx + 14, sy + 50, COL.muted, '11px monospace');
+    text(ctx, 'RRT [' + rrt.map(function (v) { return v.toFixed(2); }).join(', ') + ']', sx + 14, sy + 70, COL.blue, '11px monospace');
+    text(ctx, 'AP1 display-linear', sx + 14, sy + 90, COL.faint, '10px monospace');
+
+    // Right: 4 target ODT boxes using real C.odt.apply math
+    var targets = [
+      { id: 'srgb', name: 'sRGB Monitor', sub: 'Rec.709 · sRGB · 100 nit', col: COL.blue },
+      { id: 'rec709_24', name: 'Rec.709 TV', sub: 'BT.709 · Gamma 2.4 sys', col: COL.green },
+      { id: 'p3_cinema', name: 'DCI-P3 Cinema', sub: 'P3 primaries · Gamma 2.6', col: COL.purple },
+      { id: 'pq_hdr', name: 'HDR10 / PQ', sub: 'Rec.2020 · PQ · 1,000 nit', col: COL.amber }
+    ];
+    var tx = 360, tw = 492, th = 46, gap = 12, ty0 = 72;
+    targets.forEach(function (t, i) {
+      var y = ty0 + i * (th + gap);
+      var out = C.odt.apply(rrt, t.id).rgb;
+      var css = 'rgb(' + out.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); }).join(',') + ')';
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(sx + sw + 4, sy + sh / 2);
+      ctx.lineTo(tx - 8, y + th / 2);
+      ctx.stroke();
+
+      ctx.fillStyle = hexA(t.col, 0.08);
+      roundRect(ctx, tx, y, tw, th, 8); ctx.fill();
+      ctx.strokeStyle = hexA(t.col, 0.5);
+      roundRect(ctx, tx, y, tw, th, 8); ctx.stroke();
+
+      ctx.fillStyle = css;
+      roundRect(ctx, tx + 10, y + 10, 26, 26, 5); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      roundRect(ctx, tx + 10, y + 10, 26, 26, 5); ctx.stroke();
+
+      text(ctx, t.name, tx + 48, y + 20, COL.ink, 'bold 12px monospace');
+      text(ctx, t.sub, tx + 48, y + 36, COL.faint, '10px monospace');
+      text(ctx, '[' + out.map(function (v) { return v.toFixed(3); }).join(', ') + ']', tx + 324, y + 27, t.col, '11px monospace');
+    });
+
+    text(ctx, 'Notice the RRT only runs ONCE; each ODT adapts that rendered image for its physical monitor.', 48, 326, COL.faint, '11px monospace');
   };
 
   CL.deep = {

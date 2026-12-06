@@ -675,6 +675,19 @@
           ].join('\n');
         }
 
+        var stageRouteMap = {
+          log: { href: '#/transfer', label: 'Explore 03 · Transfer Functions →' },
+          idt: { href: '#/ocio', label: 'Inspect 06 · OCIO Read IDTs →' },
+          working: { href: '#/two-axes', label: 'Explore 05 · The Two Axes →' },
+          grade: { href: '#/grade', label: 'Open 09 · Grading & Look →' },
+          rrt: { href: '#/tonemap', label: 'Open 07 · Tone Mapping (RRT) →' },
+          odt: { href: '#/odt', label: 'Open 08 · Display Output (ODT) →' },
+          sensor: { href: '#/sensor', label: 'Explore 10 · Sensors →' }
+        };
+        var stageJump = stageRouteMap[stageId]
+          ? '<div class="pipe-jump-row"><a class="btn btn-small" href="' + stageRouteMap[stageId].href + '">' + esc(stageRouteMap[stageId].label) + '</a></div>'
+          : '';
+
         detailEl.innerHTML = [
           '<div class="stage-detail-head">',
           '  <div class="stage-index">' + String(selectedSlot + 1).padStart(2, '0') + '</div>',
@@ -687,6 +700,7 @@
           '</div>',
           diagHtml,
           '<p>' + esc(s.body) + '</p>',
+          stageJump,
           fileExampleHtml,
           '<div class="why"><span>Why it matters</span>' + esc(s.why) + '</div>'
         ].join('\n');

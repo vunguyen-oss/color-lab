@@ -226,6 +226,10 @@
     ap0: {
       label: 'ACES2065-1 (AP0)', white: 'D60',
       r: [0.7347, 0.2653], g: [0.0, 1.0], b: [0.0001, -0.0770]
+    },
+    rec2020: {
+      label: 'Rec.2020 (UHD / HDR)', white: 'D65',
+      r: [0.708, 0.292], g: [0.170, 0.797], b: [0.131, 0.046]
     }
   };
 
@@ -838,6 +842,150 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Display Output (ODT) targets & 2-stage RRT -> ODT evaluator (Modules 7 & 8)
+  // ---------------------------------------------------------------------------
+  var D60_UNADAPTED_RAW = mat3Mul(SPACES.rec709.fromXYZ, SPACES.ap1.toXYZ);
+  var D60_WHITE_IN_709 = mat3Apply(D60_UNADAPTED_RAW, [1, 1, 1]);
+  var D60_SCALE = 1 / Math.max(D60_WHITE_IN_709[0], D60_WHITE_IN_709[1], D60_WHITE_IN_709[2]);
+  var D60_UNADAPTED_TO_709 = D60_UNADAPTED_RAW.map(function (row) {
+    return [row[0] * D60_SCALE, row[1] * D60_SCALE, row[2] * D60_SCALE];
+  });
+
+  var ODT_TARGETS = [
+    {
+      id: 'missing',
+      label: 'Missing ODT (Raw Linear RRT)',
+      short: 'Missing ODT',
+      gamut: 'AP1 (no matrix)',
+      white: 'D60 (unadapted)',
+      curve: 'Linear (no EOTF)',
+      peakNits: 100,
+      rawOnSdr: true,
+      note: 'No hardware matrix and no display gamma: raw linear RRT numbers go straight to the monitor, leaving shadows dark and colors shifted.'
+    },
+    {
+      id: 'srgb',
+      label: 'sRGB Computer Monitor',
+      short: 'sRGB (100 nit)',
+      gamut: 'Rec.709',
+      white: 'D65 (Bradford adapted)',
+      curve: 'sRGB (~2.2 piecewise)',
+      peakNits: 100,
+      rawOnSdr: false,
+      note: 'Standard computer monitor ODT: converts ACES D60 -> Rec.709 D65 and applies the sRGB encoding curve.'
+    },
+    {
+      id: 'rec709_24',
+      label: 'Rec.709 Broadcast TV',
+      short: 'Rec.709 (Broadcast)',
+      gamut: 'Rec.709',
+      white: 'D65 (Bradford adapted)',
+      curve: 'BT.709 / Gamma 2.4 system',
+      peakNits: 100,
+      rawOnSdr: true,
+      note: 'Encodes for a dim-room Gamma 2.4 broadcast TV (4.5x shadow toe vs sRGB 12.92x), making shadows visibly punchier than bright-room sRGB.'
+    },
+    {
+      id: 'srgb_d60',
+      label: 'sRGB (D60 Sim.)',
+      short: 'sRGB (D60 Sim.)',
+      gamut: 'Rec.709',
+      white: 'D60 simulated on D65',
+      curve: 'sRGB (~2.2 piecewise)',
+      peakNits: 100,
+      rawOnSdr: false,
+      note: 'Skips Bradford D60->D65 white-point adaptation so ACES neutral D60 white stays warm/creamy on a D65 monitor.'
+    },
+    {
+      id: 'p3_cinema',
+      label: 'DCI-P3 Cinema',
+      short: 'DCI-P3 (Gamma 2.6)',
+      gamut: 'DCI-P3',
+      white: 'D65 (P3 primaries)',
+      curve: 'Power 1 / 2.6 (Theater)',
+      peakNits: 48,
+      rawOnSdr: true,
+      note: 'Maps into wider DCI-P3 primaries with a Gamma 2.6 projector curve; raw codes look slightly lifted & shifted on a 2.2 sRGB screen.'
+    },
+    {
+      id: 'pq_hdr',
+      label: 'HDR10 / PQ (1,000 nit)',
+      short: 'PQ HDR10 (1,000 nit)',
+      gamut: 'Rec.2020',
+      white: 'D65 (Rec.2020)',
+      curve: 'SMPTE ST 2084 (PQ)',
+      peakNits: 1000,
+      rawOnSdr: true,
+      note: 'Uses the analytic SDR filmic RRT curve scaled to 1,000 display nits before Rec.2020 + ST 2084 PQ encoding; raw PQ codes look flat/washed on SDR.'
+    }
+  ];
+
+  var ODT_MAP = {};
+  ODT_TARGETS.forEach(function (t) { ODT_MAP[t.id] = t; });
+
+  function rrtOnly(ap1, mode) {
+    if (mode === 'bypass') {
+      return [clamp(ap1[0], 0, 1), clamp(ap1[1], 0, 1), clamp(ap1[2], 0, 1)];
+    }
+    var r = safeRrtFit(ap1);
+    return [Math.max(0, r[0]), Math.max(0, r[1]), Math.max(0, r[2])];
+  }
+
+  function applyODT(rrtAp1, targetId) {
+    var spec = ODT_MAP[targetId] || ODT_MAP.srgb;
+    var rrt = rrtAp1.slice();
+    if (spec.id === 'missing') {
+      return {
+        rgb: [clamp(rrt[0], 0, 1), clamp(rrt[1], 0, 1), clamp(rrt[2], 0, 1)],
+        target: spec
+      };
+    }
+    var linTarget;
+    if (spec.id === 'srgb' || spec.id === 'rec709_24') {
+      linTarget = mat3Apply(HILL_OUTPUT, rrt);
+    } else if (spec.id === 'srgb_d60') {
+      linTarget = mat3Apply(D60_UNADAPTED_TO_709, rrt);
+    } else if (spec.id === 'p3_cinema') {
+      linTarget = convert(rrt, 'ap1', 'p3');
+    } else { // pq_hdr
+      linTarget = convert(rrt, 'ap1', 'rec2020');
+    }
+
+    var gm = gamutMapSRGBImage(linTarget);
+    var c = gm.rgb;
+    var encoded;
+    if (spec.id === 'rec709_24') {
+      encoded = c.map(function (v) { return Rec709.encode(clamp(v, 0, 1)); });
+    } else if (spec.id === 'p3_cinema') {
+      encoded = c.map(function (v) { return Math.pow(clamp(v, 0, 1), 1 / 2.6); });
+    } else if (spec.id === 'pq_hdr') {
+      // Scale 0..1 RRT output cleanly to 0..1,000 nits (0.10 of 10,000-nit PQ ceiling)
+      encoded = c.map(function (v) { return PQ.encode(clamp(v, 0, 1) * 0.1); });
+    } else {
+      encoded = c.map(function (v) { return sRGB.encode(clamp(v, 0, 1)); });
+    }
+    return {
+      rgb: encoded,
+      clipped: gm.clipped,
+      desaturated: gm.desaturated,
+      target: spec
+    };
+  }
+
+  function evalDisplayChain(ap1, opts) {
+    var o = opts || {};
+    var gain = o.exposure ? Math.pow(2, o.exposure) : 1;
+    var scene = [ap1[0] * gain, ap1[1] * gain, ap1[2] * gain];
+    var rrt = rrtOnly(scene, o.rrtMode || 'aces');
+    var odt = applyODT(rrt, o.odtId || 'srgb');
+    return {
+      scene: scene,
+      rrt: rrt,
+      odt: odt
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Transfer function registry
   // ---------------------------------------------------------------------------
 
@@ -914,6 +1062,13 @@
     tonemap: TONEMAP,
     tonemapList: TONEMAP_LIST,
     toneMap: toneMap,
+    rrt: rrtOnly,
+    odt: {
+      list: ODT_TARGETS,
+      byId: function (id) { return ODT_MAP[id] || ODT_MAP.srgb; },
+      apply: applyODT,
+      eval: evalDisplayChain
+    },
     cdl: cdl,
     awg3: AWG3,
     pipeline: {

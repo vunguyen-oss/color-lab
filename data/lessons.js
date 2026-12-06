@@ -20,22 +20,24 @@
       teaser: 'Why "linear brightness" and "wide color gamut" are two separate properties—and what breaks when you mix them up.' },
     { id: 'ocio', num: 6, title: 'Color Management', kicker: 'Layer 5 · OCIO', status: 'ready',
       teaser: 'How OpenColorIO (OCIO) configs tag files, convert them into one working space, and prepare them for your screen.' },
-    { id: 'tonemap', num: 7, title: 'Tone Mapping', kicker: 'Layer 6', status: 'ready',
-      teaser: 'How five tone-mapping curves (Clip, Reinhard, Hable, ACES Hill, AgX) squeeze bright HDR highlights onto a normal monitor.' },
-    { id: 'grade', num: 8, title: 'Grading & Look', kicker: 'Layer 7', status: 'ready',
+    { id: 'tonemap', num: 7, title: 'Tone Mapping (RRT)', kicker: 'Layer 6A · RRT', status: 'ready',
+      teaser: 'How the Reference Rendering Transform (RRT) and tone mappers (Clip, Reinhard, Hable, ACES Hill, AgX) compress unbounded scene light into a filmic look.' },
+    { id: 'odt', num: 8, title: 'Display Output (ODT)', kicker: 'Layer 6B · ODT', status: 'ready',
+      teaser: 'How the Output Device Transform (ODT) adapts one rendered picture to sRGB monitors, Rec.709 TVs, D60 cinema, DCI-P3, and HDR10 PQ screens.' },
+    { id: 'grade', num: 9, title: 'Grading & Look', kicker: 'Layer 7', status: 'ready',
       teaser: 'Why color grading uses CDL controls inside log space (ACEScct) before tone mapping, instead of after.' },
-    { id: 'sensor', num: 9, title: 'Sensors', kicker: 'Layer 8', status: 'ready',
+    { id: 'sensor', num: 10, title: 'Sensors', kicker: 'Layer 8', status: 'ready',
       teaser: 'How a digital sensor captures one color per pixel (Bayer mosaic), builds full RGB (demosaicing), and trades ISO gain for highlight room.' },
-    { id: 'compress', num: 10, title: 'Compression', kicker: 'Layer 9', status: 'ready',
+    { id: 'compress', num: 11, title: 'Compression', kicker: 'Layer 9', status: 'ready',
       teaser: 'What bit depth, color resolution (4:2:0 vs 4:4:4), and JPEG/video block math (DCT) discard to shrink files.' },
-    { id: 'recap', num: 11, title: 'Recap', kicker: 'Review · Quiz', status: 'ready',
-      teaser: '33 visual questions across every stage of the pipeline, with step-by-step explanations.' }
+    { id: 'recap', num: 12, title: 'Recap', kicker: 'Review · Quiz', status: 'ready',
+      teaser: '36 visual questions across every stage of the pipeline, with step-by-step explanations.' }
   ];
 
   var groups = [
     { label: 'Start', ids: ['pipeline'] },
     { label: 'Foundations', ids: ['light', 'vision', 'transfer', 'spaces'] },
-    { label: 'The ACES pipeline', ids: ['two-axes', 'ocio', 'tonemap', 'grade'] },
+    { label: 'The ACES pipeline', ids: ['two-axes', 'ocio', 'tonemap', 'odt', 'grade'] },
     { label: 'Capture & delivery', ids: ['sensor', 'compress'] },
     { label: 'Review', ids: ['recap'] }
   ];
@@ -391,7 +393,7 @@
       deep: [
         {
           tag: 'Math', title: 'How this 2×2 grid maps straight to an OCIO / Nuke IDT',
-          body: 'Once you separate "transfer curve" (Axis 1) from "gamut primaries" (Axis 2), you immediately understand what a Nuke/OCIO Read tag (IDT) actually does: it simply reverses both axes of whatever file is on disk.\n\nNotice also that NOT every IDT starts from camera Log! A CGI OpenEXR render (`Linear × AP1` or `Linear × Rec.709`) has no log curve at all—its IDT only swaps primaries (or does nothing if already `ACEScg`). An 8-bit PNG texture (`sRGB × Rec.709`) undoes an sRGB gamma curve rather than Log, and a Utility AOV (`Raw`) skips both axes completely.',
+          body: 'Once you separate "transfer curve" (Axis 1) from "gamut primaries" (Axis 2), you immediately understand what a Nuke/OCIO Read tag (IDT) actually does: it simply reverses both axes of whatever file is on disk.\n\nNotice also that NOT every IDT starts from camera Log! A CGI OpenEXR render (Linear × AP1 or Linear × Rec.709) has no log curve at all—its IDT only swaps primaries (or does nothing if already ACEScg). An 8-bit PNG texture (sRGB × Rec.709) undoes an sRGB gamma curve rather than Log, and a Utility AOV (Raw) skips both axes completely.',
           figure: { id: 'axes', caption: 'Domain (scene vs. display) and encoding (linear vs. curved) form two independent dimensions.' },
           check: { q: 'If you bring a Linear Rec.709 OpenEXR render into ACEScg Nuke, what does its Read IDT actually compute?', a: 'Axis 1 does nothing (the EXR is already linear!); Axis 2 multiplies by the 3×3 chromatic-adaptation matrix from Rec.709 (D65) into ACEScg (AP1, D60).' }
         },
@@ -456,7 +458,7 @@
         },
         {
           tag: 'Math', title: 'IDT, LMT, RRT, and ODT in OCIO (and why not every IDT starts from Log)',
-          body: 'Every Read IDT reverses the Two Axes from Module 05—(1) transfer curve → linear, (2) gamut + white point → ACES—before handing pixels into your pipeline: optional LMT (creative look in scene space), then Display/View (RRT tone map + ODT screen encoding).\n\nNot every input file was shot on a camera Log curve: CGI EXRs (`ACEScg`, `Linear Rec.709`) skip step 1 entirely because they are already linear; 8-bit sRGB graphics (`Utility - sRGB - Texture`) undo sRGB gamma (~2.2); client graphics (`Output - sRGB`) undo sRGB + an inverse RRT tone curve; HDR10 videos undo PQ + Rec.2020; and data passes (`Utility - Raw`) bypass both steps.',
+          body: 'Every Read IDT reverses the Two Axes from Module 05—(1) transfer curve → linear, (2) gamut + white point → ACES—before handing pixels into your pipeline: optional LMT (creative look in scene space), then Display/View (RRT tone map + ODT screen encoding).\n\nNot every input file was shot on a camera Log curve: CGI EXRs (ACEScg, Linear Rec.709) skip step 1 entirely because they are already linear; 8-bit sRGB graphics (Utility - sRGB - Texture) undo sRGB gamma (~2.2); client graphics (Output - sRGB) undo sRGB + an inverse RRT tone curve; HDR10 videos undo PQ + Rec.2020; and data passes (Utility - Raw) bypass both steps.',
           check: { q: 'Which two kinds of files do NOT unwind a camera Log curve in their Read IDT?', a: 'Linear EXRs (already linear—Axis 1 is identity), display-encoded sRGB/PQ graphics (undo sRGB gamma or PQ instead of Log), and Raw data passes (bypass both axes).' }
         },
         {
@@ -478,10 +480,10 @@
     },
 
     tonemap: {
-      title: 'Tone Mapping',
-      kicker: 'Layer 6 · Display',
-      lede: 'Real scenes easily reach 10× or 100× brighter than standard monitor white (1.0). A tone-mapping operator smoothly compresses those bright HDR highlights down into the 0–1 range a screen can display.',
-      oneSentence: 'Every tone mapper compresses HDR brightness to fit a screen; they differ in how naturally highlights roll off and whether saturated colors keep or shift their hue.',
+      title: 'Tone Mapping (RRT)',
+      kicker: 'Layer 6A · RRT',
+      lede: 'Real scenes easily reach 10× or 100× brighter than standard monitor white (1.0). The Reference Rendering Transform (RRT) compresses those unbounded HDR highlights down into a balanced filmic picture before any physical display is chosen.',
+      oneSentence: 'The RRT is the film stock—it compresses unbounded scene light into a pleasing filmic curve without knowing what monitor you own.',
       tryThis: [
         'Set A to <strong>Clip</strong> and B to <strong>ACES 1.x Hill</strong>, then push <strong>Exposure</strong> upward. Watch how Clip flattens the bright sun into a solid white disc while ACES preserves a smooth glowing gradient.',
         'Compare <strong>ACES 1.x Hill</strong> (A) against <strong>AgX</strong> (B) on the saturated red, green, and blue lights at the bottom. Check the <strong>Hue shift (Δ)</strong> readout on the right to see which keeps colors truer.',
@@ -489,8 +491,8 @@
       ],
       quiz: [
         {
-          q: 'How is tone mapping fundamentally different from a transfer function (like sRGB or LogC3)?',
-          a: 'A transfer function is a lossless, reversible encoding ruler. A tone map is a creative/perceptual compression from unlimited HDR scene light into a fixed display range—it cannot be reversed exactly once highlights roll together.'
+          q: 'How is an RRT tone mapper fundamentally different from a transfer function (like sRGB or LogC3)?',
+          a: 'A transfer function is a lossless, reversible encoding ruler. The RRT is a creative/perceptual compression from unlimited HDR scene light into a rendered look—it cannot be reversed cleanly once highlights roll together.'
         },
         {
           q: 'Why does AgX preserve hue on bright neon/LED lights better than classic ACES 1.x?',
@@ -501,31 +503,70 @@
           a: 'How many pixels in the scene fall at each brightness stop. Raising Exposure slides the histogram right into the highlight shoulder where tone mapping compresses it.'
         },
         {
-          q: 'What detail does simple Clip (hard clamping at 1.0) destroy?',
-          a: 'Any bright gradient above 1.0—sun cores, practical bulbs, or specular reflections—flattens into uniform solid white (or flat primary bands) with zero shape left.'
+          q: 'Does the RRT depend on which physical monitor you are using?',
+          a: 'No! The RRT outputs an idealized device-independent picture; the ODT (Module 08) comes next to adapt that rendered image to sRGB, Rec.709, P3, or HDR PQ.'
         }
       ],
       deep: [
         {
-          tag: 'Math', title: 'What the ACES Hill fit is actually doing',
-          body: 'The full official ACES RRT+ODT involves large 3D tables and spline math. Stephen Hill’s famous rational fit approximates the ACES 1.x filmic curve cleanly in a tiny shader formula with two 3×3 matrices and a smooth rational curve.\n\nNotice it applies the exact same S-curve to R, G, and B independently—giving that classic filmic punch, while letting bright saturated channels approach 1.0 at different speeds.',
-          figure: { id: 'hill', caption: 'The ACES filmic S-curve: shadow contrast at the toe, linear midtones around 18% gray, and smooth highlight shoulder.' },
-          check: { q: 'Does the ACES Hill fit represent a creative grade or the baseline view transform?', a: 'It is a fast, accurate mathematical approximation of the baseline ACES 1.x SDR view transform (RRT + ODT).' }
+          tag: 'Math', title: 'Toe, 18% Gray & Shoulder',
+          body: 'A filmic RRT S-curve splits light into three zones: a gentle "toe" that adds pleasing contrast to deep shadows, a nearly straight middle anchoring 18% gray and skin tones accurately, and a smooth "shoulder" that compresses highlights (+2 to +7+ stops) asymptotically instead of slamming into a flat clip wall.\n\nNotice Stephen Hill’s analytic rational fit models this ACES 1.x S-curve directly in AP1, whereas the final Display ODT hardware conversion comes strictly afterward in Module 08.',
+          figure: { id: 'hill', caption: 'The RRT filmic S-curve: shadow contrast at the toe, anchored 18% gray midtones, and smooth highlight shoulder.' },
+          action: { id: 'toe-shoulder', label: 'Load +2 stop ACES vs. Clip in lab ↑' },
+          check: { q: 'How do scene stops above 1.0 survive inside an RRT instead of turning into flat white cutouts?', a: 'The upper shoulder gently lowers the slope as intensity rises, compressing many scene stops smoothly below display ceiling 1.0.' }
         },
         {
-          tag: 'Math', title: 'Per-channel curves vs. hue-preserving (AgX)',
-          body: 'Suppose a bright red light has linear RGB [5.0, 0.2, 0.1]. When a per-channel curve squeezes all values near 1.0, Red hits the ceiling first while Green and Blue keep climbing—turning pure crimson toward yellow/orange ("the notorious six" hue skews in bright primaries).\n\nAgX avoids harsh skews by gently mixing channels inward (inset matrix) into a safe working volume before applying its contrast curve, then expanding back out—so bright reds turn naturally salmon/white without shifting hue weirdly.',
-          check: { q: 'Why do per-channel tone curves skew the hue of bright saturated lights?', a: 'The strongest color channel hits the highlight ceiling before the weaker channels, changing the RGB ratios (and therefore the perceived hue).' }
+          tag: 'Math', title: 'Highlight Desaturation & ACES 1.x vs. AgX / ACES 2.0',
+          body: 'Real bright emitters look nearly white in their core. When a per-channel tone curve (ACES 1.x Hill) squeezes [16.0, 0.4, 0.2] independently, Red hits the shoulder ceiling while Green and Blue keep climbing—bending crimson toward yellow/orange or bright blue toward cyan.\n\nModern renderers like AgX (and ACES 2.0 CAM/inset paths) gently rotate/inset saturated primaries inward before applying contrast and back out afterward, so saturated lasers desaturate naturally straight toward white along clean hue lines.',
+          action: { id: 'hue-skew', label: 'Load ACES vs. AgX at +2.5 stops in lab ↑' },
+          check: { q: 'Why do ACES 1.x per-channel tone curves skew the hue of bright saturated fires and neon signs?', a: 'Each channel rides the S-curve independently: the brightest channel plateaus near 1.0 first while weaker channels catch up, altering the RGB hue ratio.' }
+        }
+      ]
+    },
+
+    odt: {
+      title: 'Display Output (ODT)',
+      kicker: 'Layer 6B · ODT',
+      lede: 'Once the RRT compresses unlimited scene light into a balanced filmic picture, it still has no idea what screen you own. The Output Device Transform (ODT) translates that rendered image into the exact gamut, white point, gamma curve, and nit range required by physical hardware.',
+      oneSentence: 'The ODT is the hardware adapter—it takes one device-independent RRT image and translates its gamut, white point, gamma, and peak luminance for a specific screen.',
+      tryThis: [
+        'First switch to <strong>Missing ODT (Raw Linear RRT)</strong> and predict what goes wrong before clicking: why do shadows crush dark and saturated colors shift when raw linear AP1 goes straight to your screen?',
+        'Flip between <strong>sRGB Computer Monitor</strong> and <strong>Rec.709 Broadcast TV</strong> while watching deep shadows—then pick <strong>sRGB (D60 Sim.)</strong> to see why unadapted ACES white turns warm and creamy on a D65 monitor.',
+        'Pick <strong>HDR10 / PQ (1,000 nit)</strong> and inspect the <strong>Hot Window [16, 12, 8]</strong> readout below: notice raw PQ midtones (~0.51) look high while 1,000-nit peaks sit near ~0.75, making raw PQ look washed out on SDR.'
+      ],
+      quiz: [
+        {
+          q: 'If you send raw linear RRT pixels straight to a computer monitor without an ODT, what happens?',
+          a: 'Midtones look far too dark (no sRGB EOTF encode) and colors shift weirdly (wide AP1 primaries fed directly to narrow Rec.709 monitor phosphors with no Bradford D60→D65 adaptation).'
         },
         {
-          tag: 'Math', title: 'Anatomy of a tone curve: toe and shoulder',
-          body: 'A filmic tone curve has three zones: the "toe" gently darkens and adds snap to deep shadows; the middle stays nearly straight so skin tones and mid-gray feel natural; and the "shoulder" bends smoothly toward 1.0 so bright highlights keep shape instead of hitting a flat wall.\n\nNever confuse a tone curve’s S-shape with a monitor’s gamma/sRGB EOTF: one shapes creative contrast, the other simply corrects monitor hardware.',
-          check: { q: 'What happens if a tone curve lacks a highlight shoulder?', a: 'Bright highlights slam abruptly into 1.0 (clipping), losing texture and turning soft specular roll-offs into harsh digital cutouts.' }
+          q: 'Why can Nuke offer 25+ Viewer entries (sRGB (ACES), Rec.709 (ACES), P3D65, Rec.2020 ST2084 1000 nits) from one single ACEScg comp?',
+          a: 'Because the ACEScg comp and RRT stay device-independent; switching Viewer entries only swaps the final ODT targeting different gamuts, white points, transfer curves, and nit ceilings.'
         },
         {
-          tag: 'On set', title: 'Keep creative looks separate from the view transform',
-          body: 'A view transform solves a display problem ("how do we show 20 stops of light on a 100-nit laptop?"). Your creative look solves a storytelling problem ("warm golden hour vs. cold thriller").\n\nKeeping your look in scene-referred space before the tone map means switching from SDR web delivery to a 1,000-nit HDR TV swaps only the ODT without breaking your creative intent.',
-          check: { q: 'Why does baking a grade inside a single SDR view transform fail when delivering HDR later?', a: 'Because the grade relied on SDR highlight compression; when an HDR ODT keeps highlights bright up to 1,000 nits, any post-RRT tweaks behave completely differently.' }
+          q: 'Why must a creative Show LUT (LMT / Nuke IP) sit before the RRT—never inside or after the ODT?',
+          a: 'Placing the look upstream in scene-referred space preserves highlight headroom so the RRT + whichever ODT you target (SDR web, Cinema P3, HDR10) renders consistently without clipping.'
+        }
+      ],
+      deep: [
+        {
+          tag: 'Math', title: 'Why RRT & ODT Are Split (1 Master → N Deliverables)',
+          body: 'Splitting the filmic look (RRT) from monitor calibration (ODT) means studios keep one archived ACES2065-1 / ACEScg master and fan out multiple deliveries cleanly without re-grading for every screen: sRGB (100 nits) for web review, Rec.709 (Broadcast) for television, DCI-P3 for theaters, and Rec.2020 PQ (1,000 nits) for HDR streaming.',
+          figure: { id: 'odt', caption: 'One scene-referred master + RRT fans out into four distinct hardware ODT deliverables.' },
+          action: { id: 'split-master', label: 'Load PQ HDR10 (1,000 nit) in lab ↑' },
+          check: { q: 'When delivering both a 100-nit web SDR cut and a 1,000-nit HDR10 cut, which part of the output pipeline swaps?', a: 'Primarily the ODT (target gamut Rec.709 vs Rec.2020, sRGB vs ST 2084 PQ encoding, and display peak nit scale), while upstream creative grading remains intact.' }
+        },
+        {
+          tag: 'Math', title: 'The 4 Jobs Inside an ODT (Decoding Nuke’s 27 Viewer Entries)',
+          body: 'Every long entry in Nuke’s Viewer menu simply names four ODT settings packed into one transform: (1) Target gamut matrix (AP1 → Rec.709, P3, or Rec.2020), (2) White-point adaptation (D60 → D65 Bradford vs D60 sim. leaving paper white creamy warm), (3) Surround transfer curve (sRGB ~2.2 web vs BT.709 4.5× toe for Gamma 2.4 broadcast TV vs theater Gamma 2.6 vs PQ), and (4) Peak luminance scaling (48, 100, or 1,000+ nits).',
+          action: { id: 'd60-sim', label: 'Load sRGB (D60 Sim.) in lab ↑' },
+          check: { q: 'Why does Nuke’s "sRGB D60 sim. (ACES)" look noticeably warmer than "sRGB (ACES)"?', a: 'Instead of adapting ACES’s warm D60 white point via Bradford to match your monitor’s D65 white, it preserves D60 white directly inside Rec.709 RGB—putting higher red than blue.' }
+        },
+        {
+          tag: 'On set', title: 'Where Show LUTs (LMT / Nuke IP) Live',
+          body: 'On set and in Nuke (IP Input Process), a creative show look (LMT / CDL) runs inside the scene-referred working pipeline strictly upstream of the RRT and ODT. Putting a look inside or after an sRGB ODT locks highlights to 100-nit SDR clipping and breaks whenever you switch the Viewer or deliverable to P3 or HDR.',
+          action: { id: 'missing-odt', label: 'Test Missing ODT + Clip in lab ↑' },
+          check: { q: 'In Nuke, where does the IP (Input Process) node apply relative to the Viewer’s sRGB (ACES) View transform?', a: 'It runs before the View transform (RRT + ODT), keeping creative look adjustments in linear scene-referred space while viewing through any ODT.' }
         }
       ]
     },
@@ -681,7 +722,7 @@
     recap: {
       title: 'Recap',
       kicker: 'Review · Quiz',
-      lede: 'Thirty-three visual questions across all eleven layers—from physical photons and camera sensors to OCIO, tone mapping, and delivery codecs. Every answer shows a plain-English explanation.',
+      lede: 'Thirty-six visual questions across all twelve layers—from physical photons and camera sensors to OCIO, RRT tone mapping, ODT display adaptation, and delivery codecs. Every answer shows a plain-English explanation.',
       oneSentence: 'If you can name what a color number represents at any stage and why the next step converts it, you can diagnose any pipeline issue.'
     }
   };
