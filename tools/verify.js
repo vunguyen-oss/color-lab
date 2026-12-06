@@ -290,6 +290,12 @@ check('ODT D60 Sim keeps warm white R > G > B', d60White[0] > d60White[1] && d60
 const pqHot = CL.odt.eval([16, 12, 8], { rrtMode: 'aces', odtId: 'pq_hdr' }).odt.rgb[0];
 check('ODT PQ 1,000 nit hot window in [0.74, 0.76]', pqHot > 0.74 && pqHot < 0.76, true, 0);
 check('Bypass RRT clips HDR highlights at 1.0', CL.rrt([16, 12, 8], 'bypass'), [1, 1, 1], 1e-12);
+check('Every ODT target exposes Nuke v2 + Bypass Viewer labels',
+  CL.odt.list.every(function (t) {
+    return typeof t.nukeV2 === 'string' && t.nukeV2.length > 0 &&
+      typeof t.nukeV2Bypass === 'string' && t.nukeV2Bypass.length > 0 &&
+      (t.id === 'missing' || (t.nukeV2.indexOf(' - Display)') !== -1 && t.nukeV2Bypass.indexOf('Un-tone-mapped (') === 0));
+  }), true, 0);
 
 console.log('\n== Summary ==');
 console.log(`PASS ${pass}   FAIL ${fail}`);

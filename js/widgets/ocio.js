@@ -694,14 +694,14 @@
         '            <li><code>ACES - ACEScg</code> / <code>ACES2065-1</code> → <code>ACEScg</code> / <code>ACES2065-1</code> (Working &amp; archival EXRs)</li>',
         '            <li><code>Utility - sRGB - Texture</code> → <code>sRGB - Texture</code> (8-bit color photos, albedos)</li>',
         '            <li><code>Utility - Raw</code> → <code>Raw</code> (Non-color data passes: Z, N, UV, masks)</li>',
-        '            <li><code>Output - sRGB</code> → <code>sRGB - Display / ACES 1.0 - SDR Video</code> (Baked dailies or inverse ODT graphics)</li>',
+        '            <li><code>Output - sRGB</code> → <code>ACES 1.0 - SDR Video (sRGB - Display)</code> (Baked dailies or inverse ODT)</li>',
         '          </ul>',
         '        </div>',
         '        <div class="nuke-ref-item">',
-        '          <div class="nuke-ref-k">Viewer Suffixes &amp; Edge Halo Trap</div>',
+        '          <div class="nuke-ref-k">View (Display) Brackets &amp; Edge Halo Trap</div>',
         '          <ul class="deep-list">',
-        '            <li><code>ST2084 1000/2000/4000 nits</code>: PQ absolute-nit HDR monitors. <code>HLG</code>: Broadcast HDR TV.</li>',
-        '            <li><code>DCDM</code>: XYZ cinema projector. <code>D60 sim.</code>: Simulates cinema D60 warm white on a D65 screen. <code>Limited</code>: Smaller gamut mapped inside a wider container.</li>',
+        '            <li><b>Bracket anatomy:</b> The last <code>(... - Display)</code> bracket is the hardware <b>ODT</b> (e.g. <code>(sRGB - Display)</code>, <code>(Rec.1886 Rec.709 - Display)</code>, <code>(P3-D65 - Display)</code>, <code>(Rec.2100-PQ - Display)</code>). Everything before it is the <b>Tone Map (RRT)</b> (<code>ACES 1.0 - SDR Video</code>), or strips it (<code>Un-tone-mapped</code> = ODT only; <code>Raw (... - Display)</code> = bypass both).</li>',
+        '            <li><b>Inner brackets = ODT modifiers:</b> <code>(D60 sim on D65)</code> / <code>(D60 sim on DCI)</code> keeps warm cinema D60 white; <code>(1000/2000/4000 nits)</code> sets HDR PQ peaks; <code>_Rec.2020 lim</code> / <code>_P3 lim</code> / <code>Rec.709 lim</code> limits gamut inside a wider display; <code>DCDM</code> = XYZ projector.</li>',
         '            <li><b>Unpremult + ACEScct (0 → 0.0729) warning:</b> In log <code>ACEScct</code>, true zero black sits at code <code>0.0729</code>, NOT <code>0.0</code>. Running <code>Unpremult</code> on soft edges divides <code>0.0729 / alpha</code> (e.g. <code>0.0729 / 0.1 = 0.729</code>), creating glowing halo fringes! Always <code>Unpremult</code>, <code>Blur</code>, <code>Merge</code>, and <code>Premult</code> in linear <code>ACEScg</code>.</li>',
         '          </ul>',
         '        </div>',
@@ -1084,7 +1084,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'OCIO v2 configs name spaces directly without long Input/Utility prefixes.' },
                   { k: 'Read > colorspace', val: 'ARRI LogC3 (EI800) + ACEScg (EXRs)', warn: false, note: 'Explicit camera IDT un-logs AWG3 footage directly into ACEScg working space.' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Separate Display (sRGB) + View (ACES 1.0 - SDR Video) instead of flat sRGB (ACES).' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display)', warn: false, note: 'In OCIO v2 View (Display) syntax: ACES 1.0 - SDR Video = Tone Map (RRT), (sRGB - Display) = hardware ODT.' },
                   { k: 'Write > colorspace', val: 'ACES2065-1 (Archive EXR) / ACEScg', warn: false, note: 'Keep EXRs scene-linear and uncompressed-tone; write Review .mov under sRGB - Display.' }
                 ]
               }
@@ -1110,7 +1110,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'Display-encoded textures map cleanly into scene-linear range [0..1].' },
                   { k: 'Read > colorspace', val: 'sRGB - Texture', warn: true, note: 'Applies inverse sRGB + Rec.709→AP1 matrix only (no Inverse RRT), landing white at 1.00 linear.' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Same ~0.81 roll-off; blurs & glowing edges remain mathematically mild (0..1).' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display)', warn: false, note: 'Same ~0.81 roll-off; blurs & glowing edges remain mathematically mild (0..1).' },
                   { k: 'Write > colorspace', val: 'ACES2065-1 (EXR) / ACES 1.0 - SDR Video (.mov)', warn: false, note: 'Zero edge halo surprises because working white never exceeds 1.0.' }
                 ]
               }
@@ -1129,8 +1129,8 @@
                 ],
                 v2: [
                   { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'In OCIO v2, inverting a Display/View pair pulls display white to ~16.29.' },
-                  { k: 'Read > colorspace', val: 'sRGB - Display · ACES 1.0 - SDR Video (Inv)', warn: true, note: 'Matches graphic whites 1:1 on Viewer; avoid filtering/glowing 16.29 pixels next to blacks.' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Exact round-trip back to pure white (1.00) on flat crisp pixels.' },
+                  { k: 'Read > colorspace', val: 'ACES 1.0 - SDR Video (sRGB - Display) (Inv)', warn: true, note: 'Matches graphic whites 1:1 on Viewer; avoid filtering/glowing 16.29 pixels next to blacks.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display)', warn: false, note: 'Exact round-trip back to pure white (1.00) on flat crisp pixels.' },
                   { k: 'Write > colorspace', val: 'ACES2065-1 (EXR) / sRGB - Display (.mov)', warn: false, note: 'Compare the crisp emblem vs the blown-out blur strip right on the live canvas.' }
                 ]
               }
@@ -1156,7 +1156,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'compositing_log role → ADX10', warn: true, note: 'Untagged log assets can still silently trigger film ADX10 unless you override Read.' },
                   { k: 'Read > colorspace', val: 'default → ADX10 (WRONG for ARRI!)', warn: true, note: 'Digital camera logs (LogC3, LogC4, S-Log3) each need their exact camera IDT.' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Compare healthy ARRI plate on the Reference thumbnail vs corrupted main canvas.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display)', warn: false, note: 'Compare healthy ARRI plate on the Reference thumbnail vs corrupted main canvas.' },
                   { k: 'Write > colorspace', val: 'Override Read → ARRI LogC3 (EI800)', warn: true, note: 'Click the “Rescued: Honest LogC3” pill above to verify the instant fix.' }
                 ]
               }
@@ -1176,7 +1176,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'texture_paint role → ACEScc / sRGB', warn: true, note: 'Always check what 16-bit TIFFs/PNGs land on inside your studio config.' },
                   { k: 'Read > colorspace', val: 'default → ACEScc (WRONG for sRGB TIF/PNG)', warn: true, note: 'Switch Read explicitly to sRGB - Texture (or Lin Rec.709 if rendered linear float).' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Unnatural log-curve crush reveals the 16-bit default bug at a glance.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display)', warn: false, note: 'Unnatural log-curve crush reveals the 16-bit default bug at a glance.' },
                   { k: 'Write > colorspace', val: 'Explicitly tag Read on every 16-bit import', warn: true, note: 'Never leave 16-bit PNG/TIF files on default.' }
                 ]
               }
@@ -1196,7 +1196,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'Working space ACEScg (AP1).' },
                   { k: 'Read > colorspace', val: 'ARRI LogC3 (EI800)', warn: false, note: 'Exact IDT overrides the default role safely.' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Zero contrast crunch or dye cast.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display)', warn: false, note: 'Zero contrast crunch or dye cast.' },
                   { k: 'Write > colorspace', val: 'ACES2065-1 / ACEScg', warn: false, note: 'Ready for downstream finishing.' }
                 ]
               }
@@ -1222,7 +1222,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'OCIO v2 · data role → Raw', warn: false, note: 'Non-color AOVs must use the data / Raw role exclusively.' },
                   { k: 'Read > colorspace', val: 'sRGB - Texture / wrong gamut (BROKEN!)', warn: true, note: 'Any matrix conversion between Rec.709, AP1, and AP0 rotates (Nx, Ny, Nz) surface vectors!' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (BROKEN for QC)', warn: true, note: 'Use Raw view when checking utility AOV numeric gradients.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display) (BROKEN for QC)', warn: true, note: 'Use Raw (sRGB - Display) view when checking utility AOV numeric gradients.' },
                   { k: 'Write > colorspace', val: 'Switch Read → Raw (or raw data checkbox)', warn: true, note: 'Click the Fixed toggle above to restore bit-exact coordinates.' }
                 ]
               }
@@ -1242,7 +1242,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · data: Raw', warn: false, note: 'data role resolves cleanly to Raw.' },
                   { k: 'Read > colorspace', val: 'Raw (or raw data checkbox)', warn: false, note: 'Disables both transfer function and primary matrices on Read.' },
-                  { k: 'Viewer', val: 'Raw', warn: false, note: 'Shows raw linear data directly on your monitor.' },
+                  { k: 'Viewer', val: 'Raw (sRGB - Display)', warn: false, note: 'Bypasses both tone map and sRGB curve—shows raw numbers directly on screen.' },
                   { k: 'Write > colorspace', val: 'Raw (32-bit float EXR for Z / Vector)', warn: false, note: 'Always export Z-depth/UVs in 32-bit float, never 16-bit/8-bit.' }
                 ]
               }
@@ -1268,7 +1268,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'float files → ACEScg / ACES2065-1', warn: false, note: 'OpenEXR always signals linear scene data across apps.' },
                   { k: 'Read > colorspace', val: 'ACEScg (reads double-baked EXR wrong)', warn: true, note: 'Double-RRT crushes blacks & highlights; linear compositing nodes (Blur/Defocus/Grade) break.' },
-                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Look at the clipped dull white window compared against the Reference preview.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB - Display)', warn: false, note: 'Look at the clipped dull white window compared against the Reference preview.' },
                   { k: 'Write > colorspace (Fix)', val: 'ACES2065-1 (or ACEScg) for EXR plates', warn: true, note: 'Flip toggle above to compare valid QuickTime .mov daily export.' }
                 ]
               }
@@ -1288,7 +1288,7 @@
                 v2: [
                   { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'Comp stays scene-referred ACEScg throughout all nodes.' },
                   { k: 'Read > colorspace', val: 'Rec.709 / sRGB Display (QC daily readback)', warn: false, note: 'Match quicktime players (1-1-1 CICP tags, TV range 16–235).' },
-                  { k: 'Viewer', val: 'Un-tone-mapped sRGB (matches QuickTime)', warn: false, note: 'Shows exact client daily look cleanly.' },
+                  { k: 'Viewer', val: 'Un-tone-mapped (sRGB - Display) (matches QuickTime)', warn: false, note: 'Un-tone-mapped keeps the sRGB Display ODT while skipping a second tone map.' },
                   { k: 'Write > colorspace', val: 'sRGB - Display · View: ACES 1.0 - SDR Video', warn: false, note: 'OCIO v2 Write bakes Display+View cleanly into ProRes/H.264 review movies.' }
                 ]
               }

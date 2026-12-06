@@ -146,6 +146,7 @@
 
       function renderHonestBadge() {
         var spec = C.odt.byId(odtId);
+        var nukeLabel = rrtMode === 'bypass' ? spec.nukeV2Bypass : spec.nukeV2;
         var badge = odtId === 'srgb'
           ? '<span class="badge ok">Calibrated on sRGB display</span>'
           : odtId === 'srgb_d60'
@@ -153,7 +154,9 @@
             : '<span class="badge warn">Raw ODT code values viewed on your sRGB screen</span>';
         honestEl.className = 'odt-honest ' + (spec.rawOnSdr ? 'warn' : 'ok');
         honestEl.innerHTML = badge +
-          '<p>' + esc(spec.note) + (rrtMode === 'bypass' ? ' <b>(RRT bypassed — >1.0 scene highlights clip hard!)</b>' : '') + '</p>';
+          '<p>' + esc(spec.note) +
+          (rrtMode === 'bypass' ? ' <b>(RRT bypassed — >1.0 scene highlights clip hard!)</b>' : '') +
+          '<br><span class="odt-nuke-v2">Nuke OCIO v2 Viewer: <code>' + esc(nukeLabel) + '</code></span></p>';
       }
 
       function renderStages() {

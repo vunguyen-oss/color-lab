@@ -1,5 +1,5 @@
 /* Color Lab — Offline PWA Service Worker */
-const CACHE_NAME = 'colorlab-v2';
+const CACHE_NAME = 'colorlab-v3';
 
 const ASSETS = [
   './',

@@ -2442,6 +2442,8 @@ input[type="range"]::-moz-range-thumb {
   background: linear-gradient(90deg, rgba(255, 180, 84, 0.08), transparent);
 }
 .odt-honest p { margin: 0; flex: 1 1 240px; min-width: 0; }
+.odt-nuke-v2 { display: inline-block; margin-top: 3px; font-size: 11px; color: var(--ink); overflow-wrap: anywhere; }
+.odt-nuke-v2 code { font-family: var(--mono); font-size: 10.5px; color: var(--accent); }
 
 .odt-probe-head {
   display: flex;
