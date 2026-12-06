@@ -83,13 +83,14 @@ code {
   width: var(--sidebar);
   flex: 0 0 var(--sidebar);
   height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
   overflow-y: auto;
   border-right: 1px solid var(--line-soft);
   background: linear-gradient(180deg, rgba(14, 20, 26, 0.96), rgba(8, 12, 16, 0.96));
   backdrop-filter: blur(12px);
-  padding: 22px 16px 20px;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -131,7 +132,7 @@ code {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 28px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 28px 12px;
   border-bottom: 1px solid var(--line-soft);
   background: rgba(7, 10, 13, 0.78);
   backdrop-filter: blur(14px);
@@ -579,7 +580,14 @@ code {
 
 .p3d-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .p3d-canvas-wrap { position: absolute; inset: 0; }
-.p3d-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+.p3d-canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 
 .p3d-labels {
   position: absolute;
@@ -1563,7 +1571,13 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .diagram-wrap { min-width: 0; }
-.diagram-wrap canvas { display: block; }
+.diagram-wrap canvas,
+#spd-plot {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 
 .readout-panel {
   position: sticky;
@@ -2883,7 +2897,7 @@ input[type="range"]::-moz-range-thumb {
   .menu-toggle { display: inline-flex; align-items: center; justify-content: center; }
   .nav-scrim { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 40; }
   body.nav-open .nav-scrim { display: block; }
-  .topbar { padding: 10px 16px; }
+  .topbar { padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
   .view { padding: 26px 16px 70px; }
   .lede { font-size: 16px; }
   .stage { flex-basis: 100px; }
