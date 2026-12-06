@@ -316,7 +316,7 @@
     spaces: {
       title: 'Spaces & Gamuts',
       kicker: 'Layer 4 · Geometry',
-      lede: 'A gamut is simply the triangle drawn by a color space’s three primary R, G, B lights on the CIE map. Any color lying outside that triangle requires a negative primary amount to reach—meaning that space cannot display or store it without clipping.',
+      lede: 'People often say "color space" and "gamut" as if they mean the same thing—which causes real pipeline bugs. A gamut is strictly the 2D triangle of reachable hues and saturation (three primary R, G, B lights + white point). A full color space pairs that gamut with a transfer curve (linear, log, or gamma).',
       oneSentence: 'An "out-of-gamut" color is still a real color—it just sits outside that space’s triangle, producing negative RGB coordinates.',
       tryThis: [
         'Click <strong>AP1 red</strong> in the presets. Look at the <strong>Rec.709</strong> row in the table: why do Green and Blue turn negative while AP1 stays cleanly positive?',
@@ -339,10 +339,10 @@
       ],
       deep: [
         {
-          tag: 'Math', title: 'Primaries + white point build the 3×3 matrix',
-          body: 'Eight numbers—(x, y) for Red, Green, Blue, and White—uniquely calculate the 3×3 matrix that converts RGB into universal CIE XYZ and back. Notice that changing the white point (for example from sRGB’s cool D65 to ACES’s slightly warmer D60) changes every color conversion, requiring chromatic adaptation ("Bradford transform").\n\nThat is why knowing "Rec.709 primaries" without knowing the white point and transfer curve is incomplete metadata.',
-          figure: { id: 'triangles', caption: 'Comparing standard color triangles on the CIE horseshoe: Rec.709 (sRGB), DCI-P3, ACES AP1, and Rec.2020.' },
-          check: { q: 'If two spaces share the exact same R/G/B primaries, can they still yield different colors if one uses D65 white and the other uses D60?', a: 'Yes. Different white points change the scaling of the primaries and require chromatic adaptation to match visually.' }
+          tag: 'Math', title: 'Gamut vs. Color Space (why ACEScg and ACEScct share AP1)',
+          body: 'In casual conversation people swap "gamut" and "color space", but technically they are not the same. Eight numbers—(x, y) for Red, Green, Blue, and a white point (such as D65 daylight or D60 ACES white)—define a GAMUT triangle and build the 3×3 matrix converting RGB to CIE XYZ and back.\n\nA full COLOR SPACE requires both that Gamut (primaries + white point) AND a Transfer Curve (linear, log, or gamma). For example, ACEScg, ACEScct, and ACEScc are three different color spaces—yet all three share the exact same AP1 gamut! Likewise, sRGB and Linear Rec.709 share Rec.709’s gamut triangle.',
+          figure: { id: 'triangles', caption: 'Four gamut triangles on the CIE horseshoe: Rec.709 (sRGB), DCI-P3, ACES AP1, and Rec.2020. Notice each triangle needs a transfer curve to become a complete color space.' },
+          check: { q: 'Can two completely different color spaces share the exact same gamut triangle?', a: 'Yes! For example, ACEScg (linear) and ACEScct (log) share the exact same AP1 gamut, and sRGB (curved) and Linear Rec.709 share the Rec.709 gamut.' }
         },
         {
           tag: 'Math', title: 'AP0 (plate exchange & archive) vs. AP1 (working math)',

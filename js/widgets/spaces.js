@@ -31,7 +31,7 @@
       var demo = [
         '<div class="demo panel spaces-demo">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive</div><h2>Four triangles, one observer</h2></div>',
+        '    <div><div class="label">Interactive · Gamut vs. Color Space</div><h2>Four gamut triangles, one human observer</h2></div>',
         '    <div class="space-legend" id="space-legend"></div>',
         '  </div>',
         '  <div class="cie-layout">',
@@ -44,7 +44,7 @@
         '      <p class="readout-note">Negative RGB values mean that color lies outside that space’s triangle (gamut): you would need negative light to mix it. Values above <code>1.0</code> simply mean the color is brighter than that space’s white reference—not out of gamut.</p>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">ACES AP1 and AP0 use mathematical reference primaries rather than physical screen LEDs. AP0’s green (<code>y = 1.0</code>) and blue (<code>y = −0.077</code>) stretch outside the human horseshoe on purpose so AP0 can archive every real color with positive numbers.</div>',
+        '  <div class="demo-note">A <b>gamut</b> is only the RGB color triangle shown above (e.g. <b>AP1</b>); a full <b>color space</b> pairs that gamut with a transfer curve—which is why linear <b>ACEScg</b> and log <b>ACEScct</b> share the exact same <b>AP1</b> gamut yet are different color spaces. Notice ACES AP1 and AP0 use mathematical reference primaries rather than physical LEDs: AP0’s green (<code>y = 1.0</code>) and blue (<code>y = −0.077</code>) sit outside the horseshoe so AP0 can store every real color without negative numbers.</div>',
         '</div>'
       ].join('\n');
 
