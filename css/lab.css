@@ -788,9 +788,7 @@ code {
   font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   width: 100%;
 }
 .pipe-slot .badge { position: absolute; top: 5px; right: 5px; padding: 0 4px; font-size: 8px; }

@@ -1203,7 +1203,7 @@
 
       var rrtBoard = panel(
         sharedTex('rrtGraph', function () {
-          return makeGraphTexture(THREE, 'scene-linear in', 'display out', 'RRT tone curve');
+          return makeGraphTexture(THREE, 'scene-linear in', 'display out', 'Tone map (RRT)');
         }),
         1.04, 0.78, [0, -0.10, -0.18], [-0.16, 0, 0]
       );

@@ -17,7 +17,7 @@
     idt:     'Place the IDT (Input Device Transform) right after the file: it undoes LogC3 and translates camera colors into ACES scene-linear.',
     working: 'Enter ACEScg (the working space): wide-gamut AP1 primaries in linear light so VFX blurs, glows, and lighting behave physically.',
     grade:   'Insert Comp / grade inside the working space: creative CDL color looks temporarily wrap into log ACEScct, then return to linear.',
-    rrt:     'Add RRT (Reference Rendering Transform): applies the filmic S-curve to squeeze unlimited HDR highlights smoothly down into 0–1 display range.',
+    rrt:     'Add Tone Map (RRT): applies the filmic S-curve (ACES Reference Rendering Transform) to squeeze unlimited HDR highlights smoothly down into 0–1 display range.',
     odt:     'Next is ODT (Output Device Transform): fits that tone-mapped picture into a real screen’s gamut (Rec.709 / P3) and sRGB curve.',
     display: 'Finish at Display: your physical monitor decodes the 8-bit sRGB numbers (0–255) and emits real light to your eyes.'
   };

@@ -92,10 +92,10 @@
           why: 'Lifting shadows ("Offset") in linear light adds flat haze across the image like lens flare. Wrapping the grade inside log ACEScct keeps colorist wheels smooth and natural while preserving all HDR highlights for later.'
         },
         {
-          id: 'rrt', name: 'RRT', short: 'filmic highlight roll-off', side: 'display',
+          id: 'rrt', name: 'Tone Map (RRT)', short: 'tone mapping · highlight roll-off', side: 'display',
           values: 'scene-linear → idealized display (0–1)',
-          body: 'The Reference Rendering Transform (RRT) is the bridge from unlimited scene light to a viewable picture. It applies a smooth filmic S-curve ("tone mapping") that adds pleasing shadow contrast ("toe") and gently rolls bright highlights ("shoulder") down toward 1.0 instead of harsh digital clipping.',
-          why: 'The RRT does not know what screen you own—it outputs an idealized picture meant for a theoretical perfect display. Keeping the "look curve" separate from hardware lets the same master target SDR, cinema, or HDR TVs.'
+          body: 'The Tone Mapping stage—called the RRT (Reference Rendering Transform) in ACES—bridges unlimited scene light to a viewable picture. It applies a smooth filmic S-curve ("tone curve") that adds pleasing shadow contrast ("toe") and gently rolls bright highlights ("shoulder") down toward 1.0 instead of harsh digital clipping.',
+          why: 'In ACES, the RRT tone mapper does not know what screen you own—it outputs an idealized picture meant for a theoretical perfect display. Keeping the tone-map look separate from hardware lets the same master target SDR, cinema, or HDR TVs.'
         },
         {
           id: 'odt', name: 'ODT', short: 'fit to real hardware', side: 'display',
@@ -112,7 +112,7 @@
       ],
       tryThis: [
         'Click <strong>File</strong> in the 3D view. Look at the numbers: why can a saved value like <code>400</code> never tell you its true color without a metadata tag?',
-        'Step to <strong>RRT</strong> and switch the probe to <strong>Hot Window [24, 19, 13]</strong>. Watch how numbers far above <code>1.0</code> smoothly roll back inside <code>0–1</code>.',
+        'Step to <strong>Tone Map (RRT)</strong> and switch the probe to <strong>Hot Window [24, 19, 13]</strong>. Watch how numbers far above <code>1.0</code> smoothly roll back inside <code>0–1</code>.',
         'Switch to <strong>Debug</strong> mode and test all four broken cases. Watch how the live 3D monitor screen reacts when you skip <strong>IDT</strong>, skip <strong>ODT</strong>, or move <strong>Comp / grade</strong> after <strong>RRT</strong>.'
       ],
       quiz: [
