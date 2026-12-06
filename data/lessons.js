@@ -425,9 +425,9 @@
       lede: 'OpenColorIO (OCIO) is the rulebook that keeps Houdini, Nuke, Maya, and DaVinci Resolve speaking the exact same color language. One config file lists every known space and how to convert between them.',
       oneSentence: 'Color management turns hidden assumptions into explicit handoffs: a Read tag declares what the file is, the working space hosts all math, and the View transforms it for your screen.',
       tryThis: [
-        'Switch the OCIO config from <strong>Studio</strong> to <strong>CG</strong>. Notice how the CG config omits camera-log inputs, forcing the ARRI LogC3 plate to decode with the wrong tag.',
-        'Switch the working space between <strong>ACEScg (AP1)</strong> and <strong>ACES2065-1 (AP0)</strong>. Notice that the final display image stays identical because both represent the same scene.',
-        'Change the View transform from <strong>ACES 1.0 SDR-video</strong> to <strong>Raw (no view)</strong> to see what un-tone-mapped scene-linear values look like on screen.',
+        'Switch the OCIO config from <strong>ACES Studio</strong> to <strong>ACES CG</strong> or <strong>Blender / AgX</strong>. Notice how 3D configs omit camera-log IDTs (LogC3/LogC4), forcing the ARRI plate onto the wrong Read tag.',
+        'Keep LogC3 selected and switch <strong>Working space</strong> between <strong>ACEScg (AP1)</strong>, <strong>ACES2065-1 (AP0)</strong>, <strong>Linear Display P3</strong>, and <strong>Linear Rec.709</strong>. In floating-point math, the finished picture stays identical.',
+        'Test different <strong>View transforms</strong> (<strong>ACES 1.0 SDR</strong>, <strong>AgX</strong>, <strong>Filmic Hable</strong>, <strong>Un-tone-mapped sRGB</strong>, and <strong>Raw Bypass</strong>) to see how the exact same scene renders through each look.',
         'In <strong>File metadata tags</strong> below, click through <strong>MP4</strong>, <strong>ARRI MXF</strong>, <strong>OpenEXR</strong>, and <strong>PNG</strong>, then toggle <strong>Simulate missing / wrong tag</strong> to see exact header fields and how one broken tag distorts the picture.'
       ],
       quiz: [

@@ -10,15 +10,21 @@
 
   var SOURCES = {
     logc3: {
-      label: 'ARRI LogC3 · AWG3', short: 'LogC3', gamut: 'AWG3',
+      label: 'ARRI LogC3 · AWG3 (Cam Log)', short: 'LogC3', gamut: 'AWG3',
       decode: function (code) {
         return C.awg3.toAp1(code.map(function (v) { return C.tf.logc3.decode(v); }));
       }
     },
-    srgb: {
-      label: 'sRGB · display 709', short: 'sRGB', gamut: 'Rec.709',
+    logc4: {
+      label: 'ARRI LogC4 · AWG3 (Cam Log)', short: 'LogC4', gamut: 'AWG3',
       decode: function (code) {
-        return C.convert(code.map(function (v) { return C.srgb.decode(v); }), 'rec709', 'ap1');
+        return C.awg3.toAp1(code.map(function (v) { return C.tf.logc4.decode(v); }));
+      }
+    },
+    acescct: {
+      label: 'ACEScct · AP1 (Grade Log)', short: 'ACEScct', gamut: 'AP1',
+      decode: function (code) {
+        return code.map(function (v) { return C.tf.acescct.decode(v); });
       }
     },
     acescg: {
@@ -30,32 +36,93 @@
       decode: function (code) { return C.convert(code, 'ap0', 'ap1'); }
     },
     lin709: {
-      label: 'Linear Rec.709', short: 'Linear 709', gamut: 'Rec.709',
+      label: 'Linear Rec.709', short: 'Lin 709', gamut: 'Rec.709',
       decode: function (code) { return C.convert(code, 'rec709', 'ap1'); }
+    },
+    linp3: {
+      label: 'Linear Display P3', short: 'Lin P3', gamut: 'DCI-P3',
+      decode: function (code) { return C.convert(code, 'p3', 'ap1'); }
+    },
+    srgb: {
+      label: 'sRGB · Display (Texture)', short: 'sRGB', gamut: 'Rec.709',
+      decode: function (code) {
+        return C.convert(code.map(function (v) { return C.srgb.decode(v); }), 'rec709', 'ap1');
+      }
+    },
+    rec709_g24: {
+      label: 'Rec.709 · Gamma 2.4 Video', short: 'Rec.709 2.4', gamut: 'Rec.709',
+      decode: function (code) {
+        return C.convert(code.map(function (v) { return Math.pow(C.clamp(v, 0, 1), 2.4); }), 'rec709', 'ap1');
+      }
+    },
+    raw: {
+      label: 'Raw / Data (Utility linear)', short: 'Raw / Data', gamut: 'None',
+      decode: function (code) { return code.slice(); }
     }
+  };
+
+  var WORKING = {
+    ap1: { label: 'ACEScg (AP1 linear)', short: 'ACEScg (AP1)' },
+    ap0: { label: 'ACES2065-1 (AP0 linear)', short: 'ACES2065-1 (AP0)' },
+    p3:  { label: 'Linear Display P3', short: 'Linear P3' },
+    rec709: { label: 'Linear Rec.709', short: 'Linear Rec.709' }
+  };
+
+  var VIEWS = {
+    aces: { label: 'ACES 1.0 SDR-video (RRT+ODT)', short: 'ACES 1.0 SDR' },
+    agx: { label: 'AgX (Hue-preserving)', short: 'AgX' },
+    hable: { label: 'Filmic Hable (CG / Game)', short: 'Filmic Hable' },
+    reinhard: { label: 'Reinhard (Soft roll-off)', short: 'Reinhard' },
+    clip: { label: 'Un-tone-mapped (sRGB OETF)', short: 'sRGB (No TM)' },
+    raw: { label: 'Raw (Bypass · No curve)', short: 'Raw (Bypass)' }
   };
 
   var CONFIGS = {
     studio: {
       label: 'ACES Studio v2.2.0',
-      sources: ['logc3', 'srgb', 'acescg', 'ap0', 'lin709'],
-      note: 'Includes camera-log IDT (Input Device Transform) profiles.'
+      sources: ['logc3', 'logc4', 'acescct', 'acescg', 'ap0', 'lin709', 'linp3', 'srgb', 'rec709_g24', 'raw'],
+      working: ['ap1', 'ap0', 'p3', 'rec709'],
+      views: ['aces', 'agx', 'hable', 'reinhard', 'clip', 'raw'],
+      defaultWorking: 'ap1',
+      defaultView: 'aces',
+      roles: {
+        scene_linear: 'ACEScg (AP1)',
+        color_timing: 'ACEScct (AP1 log)',
+        color_picking: 'Output - sRGB',
+        data: 'Raw / Utility'
+      },
+      note: 'Full studio config: includes camera-log IDTs, ACES spaces, and multiple Display/Views.'
     },
     cg: {
       label: 'ACES CG v2.1.0',
-      sources: ['srgb', 'acescg', 'ap0', 'lin709'],
-      note: 'Built for 3D renders only — lacks camera-log IDTs.'
+      sources: ['acescct', 'acescg', 'ap0', 'lin709', 'linp3', 'srgb', 'rec709_g24', 'raw'],
+      working: ['ap1', 'ap0', 'rec709'],
+      views: ['aces', 'clip', 'raw'],
+      defaultWorking: 'ap1',
+      defaultView: 'aces',
+      roles: {
+        scene_linear: 'ACEScg (AP1)',
+        color_timing: 'ACEScct (AP1 log)',
+        color_picking: 'sRGB / Rec.709',
+        data: 'Raw / Utility'
+      },
+      note: 'Lean 3D render config — intentionally drops camera-log IDTs (no LogC3/LogC4).'
+    },
+    agx: {
+      label: 'Blender / AgX v1.0',
+      sources: ['acescg', 'ap0', 'lin709', 'linp3', 'srgb', 'rec709_g24', 'raw'],
+      working: ['rec709', 'p3', 'ap1'],
+      views: ['agx', 'hable', 'clip', 'raw'],
+      defaultWorking: 'rec709',
+      defaultView: 'agx',
+      roles: {
+        scene_linear: 'Linear Rec.709',
+        color_timing: 'AgX Base / Log',
+        color_picking: 'sRGB',
+        data: 'Non-Color / Raw'
+      },
+      note: '3D Lookdev / Blender-style config defaulting to Linear Rec.709 + AgX view transform.'
     }
-  };
-
-  var WORKING = {
-    ap1: { label: 'ACEScg (AP1 working gamut)' },
-    ap0: { label: 'ACES2065-1 (AP0 archive gamut)' }
-  };
-
-  var VIEWS = {
-    aces: { label: 'ACES 1.0 SDR-video (RRT+ODT)' },
-    raw: { label: 'Raw (no view transform)' }
   };
 
   function esc(s) {
@@ -96,12 +163,13 @@
         '  </div>',
         '  <div class="ocio-controls">',
         '    <div class="segmented" id="ocio-config">',
-        '      <button class="seg active" data-config="studio">Studio</button>',
-        '      <button class="seg" data-config="cg">CG</button>',
+        '      <button class="seg active" data-config="studio">ACES Studio</button>',
+        '      <button class="seg" data-config="cg">ACES CG</button>',
+        '      <button class="seg" data-config="agx">Blender / AgX</button>',
         '    </div>',
         '    <label class="select-label">Input tag (IDT)<select id="ocio-source"></select></label>',
-        '    <label class="select-label">Working space<select id="ocio-working"><option value="ap1">ACEScg (AP1)</option><option value="ap0">ACES2065-1 (AP0)</option></select></label>',
-        '    <label class="select-label">View transform<select id="ocio-view"><option value="aces">ACES 1.0 SDR-video</option><option value="raw">Raw (no view)</option></select></label>',
+        '    <label class="select-label">Working space<select id="ocio-working"></select></label>',
+        '    <label class="select-label">View transform<select id="ocio-view"></select></label>',
         '  </div>',
         '  <div class="ocio-banner" id="ocio-banner"></div>',
         '  <div class="ocio-layout">',
@@ -117,7 +185,7 @@
         '      <div class="config-list" id="ocio-config-list"></div>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">The <b>Working space</b> is where compositing and lighting math run: switching between <b>ACEScg (AP1)</b> and <b>ACES2065-1 (AP0)</b> converts the coordinates identically, so the finished picture should look unchanged. The <b>View transform</b> (RRT + ODT) turns scene values into monitor pixels; choosing <b>Raw</b> skips tone mapping so bright scene values clip to flat white.</div>',
+        '  <div class="demo-note">The <b>Working space</b> hosts 3D lighting and compositing math—switching between linear working spaces (<b>ACEScg</b>, <b>ACES2065-1</b>, <b>Linear P3</b>, <b>Linear Rec.709</b>) in floating-point converts coordinates identically so the finished image stays identical (unless an app clamps out-of-gamut negatives). The <b>View transform</b> (such as <b>ACES 1.0</b>, <b>AgX</b>, or <b>Filmic Hable</b>) shapes HDR highlights for your screen; <b>Un-tone-mapped</b> clips above <code>1.0</code>, and <b>Raw (Bypass)</b> sends un-encoded numbers directly to your monitor.</div>',
         '</div>',
         '<div class="demo panel meta-demo">',
         '  <div class="demo-head">',
@@ -187,10 +255,13 @@
       }
 
       function chainToDisplay(ap1) {
-        var work = working === 'ap0' ? C.convert(ap1, 'ap1', 'ap0') : ap1;
-        var viewAp1 = working === 'ap0' ? C.convert(work, 'ap0', 'ap1') : work;
-        if (viewId === 'aces') return C.toneMap(viewAp1, 'aces');
-        return C.convert(viewAp1, 'ap1', 'rec709');
+        var work = working === 'ap1' ? ap1 : C.convert(ap1, 'ap1', working);
+        var viewAp1 = working === 'ap1' ? work : C.convert(work, working, 'ap1');
+        if (viewId === 'raw') {
+          // Raw bypass: send linear working values directly to screen bytes without tone map or sRGB OETF
+          return C.convert(viewAp1, 'ap1', 'rec709');
+        }
+        return C.toneMap(viewAp1, viewId);
       }
 
       function renderMain() {
@@ -198,7 +269,10 @@
         for (var p = 0; p < W * H; p++) {
           var code = [FILE[p * 3], FILE[p * 3 + 1], FILE[p * 3 + 2]];
           var ap1 = decodeWith(sourceId, code);
-          var bytes = srgbBytes(chainToDisplay(ap1));
+          var outLin = chainToDisplay(ap1);
+          var bytes = viewId === 'raw'
+            ? outLin.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); })
+            : srgbBytes(outLin);
           data[p * 4] = bytes[0];
           data[p * 4 + 1] = bytes[1];
           data[p * 4 + 2] = bytes[2];
@@ -235,11 +309,14 @@
         var hasLog = CONFIGS[configId].sources.indexOf('logc3') >= 0;
         if (isCorrect()) {
           banner.className = 'ocio-banner ok';
-          banner.innerHTML = '<b>Input tag matches the file.</b> The Studio OCIO config includes the ARRI LogC3 IDT (Input Device Transform), and the Read node is inverting it accurately into linear working space.';
+          banner.innerHTML = '<b>Input tag matches the file (ARRI LogC3 / AWG3).</b> ' +
+            esc(CONFIGS[configId].label) + ' decodes LogC3 accurately into ' + esc(WORKING[working].short) +
+            ' and previews it through ' + esc(VIEWS[viewId].short) + '.';
         } else if (!hasLog) {
           banner.className = 'ocio-banner warn';
-          banner.innerHTML = '<b>This OCIO config has no ARRI LogC3 IDT.</b> The CG-only config stripped camera-log inputs, so the LogC3 footage is being misread as ' +
-            esc(SOURCES[sourceId].label) + '. Switch back to the Studio config to restore the correct ARRI LogC3 tag.';
+          banner.innerHTML = '<b>This OCIO config has no ARRI LogC3 IDT.</b> ' + esc(CONFIGS[configId].label) +
+            ' lacks camera-log inputs, so the LogC3 footage is being misread as ' +
+            esc(SOURCES[sourceId].label) + '. Switch back to ACES Studio to restore ARRI LogC3.';
         } else {
           banner.className = 'ocio-banner warn';
           banner.innerHTML = '<b>Input tag mismatch.</b> The camera file is actually ARRI LogC3 / AWG3, but the Read node tells OCIO it is ' +
@@ -251,9 +328,9 @@
         var chips = [
           '<span class="chain-chip ' + (isCorrect() ? '' : 'warn') + '">Read: ' + esc(SOURCES[sourceId].short) + '</span>',
           '<span class="chain-arrow">→</span>',
-          '<span class="chain-chip">' + esc(WORKING[working].label) + '</span>',
+          '<span class="chain-chip">' + esc(WORKING[working].short) + '</span>',
           '<span class="chain-arrow">→</span>',
-          '<span class="chain-chip">' + esc(VIEWS[viewId].label) + '</span>',
+          '<span class="chain-chip">' + esc(VIEWS[viewId].short) + '</span>',
           '<span class="chain-arrow">→</span>',
           '<span class="chain-chip">sRGB display</span>'
         ];
@@ -265,20 +342,36 @@
         var chips = cfg.sources.map(function (id) {
           return '<span class="mini-chip ' + (id === sourceId ? 'on' : '') + '">' + esc(SOURCES[id].short) + '</span>';
         }).join('');
+        var rolesHtml = Object.keys(cfg.roles).map(function (role) {
+          return '<span>' + esc(role) + '</span><b>' + esc(cfg.roles[role]) + '</b>';
+        }).join('');
         configListEl.innerHTML =
           '<div class="config-line"><b>' + esc(cfg.label) + '</b></div>' +
           '<div class="config-chips">' + chips + '</div>' +
           '<div class="config-line muted">' + esc(cfg.note) + '</div>' +
-          '<div class="config-line muted">Working: AP1 / AP0 · Display: sRGB · 2 views</div>';
+          '<div class="config-line muted">' + cfg.working.length + ' working spaces · ' + cfg.views.length + ' display views · OCIO Roles:</div>' +
+          '<div class="config-roles">' + rolesHtml + '</div>';
       }
 
-      function refreshSourceOptions() {
-        var list = CONFIGS[configId].sources;
-        sourceSel.innerHTML = list.map(function (id) {
+      function refreshSelects() {
+        var cfg = CONFIGS[configId];
+        sourceSel.innerHTML = cfg.sources.map(function (id) {
           return '<option value="' + id + '">' + esc(SOURCES[id].label) + '</option>';
         }).join('');
-        if (list.indexOf(sourceId) < 0) sourceId = list[0];
+        if (cfg.sources.indexOf(sourceId) < 0) sourceId = cfg.sources[0];
         sourceSel.value = sourceId;
+
+        workingSel.innerHTML = cfg.working.map(function (id) {
+          return '<option value="' + id + '">' + esc(WORKING[id].label) + '</option>';
+        }).join('');
+        if (cfg.working.indexOf(working) < 0) working = cfg.defaultWorking;
+        workingSel.value = working;
+
+        viewSel.innerHTML = cfg.views.map(function (id) {
+          return '<option value="' + id + '">' + esc(VIEWS[id].label) + '</option>';
+        }).join('');
+        if (cfg.views.indexOf(viewId) < 0) viewId = cfg.defaultView;
+        viewSel.value = viewId;
       }
 
       function updateAll() {
@@ -306,7 +399,7 @@
             x.classList.toggle('active', on);
             x.setAttribute('aria-selected', on ? 'true' : 'false');
           });
-          refreshSourceOptions();
+          refreshSelects();
           updateAll();
         });
       });
@@ -336,13 +429,11 @@
           x.classList.toggle('active', on);
           x.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        refreshSourceOptions();
-        workingSel.value = working;
-        viewSel.value = viewId;
+        refreshSelects();
         updateAll();
       });
 
-      refreshSourceOptions();
+      refreshSelects();
       renderReference();
       updateAll();
 
