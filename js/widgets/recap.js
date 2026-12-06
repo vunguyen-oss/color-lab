@@ -426,244 +426,359 @@
   var QUESTIONS = [
     {
       module: 'pipeline',
-      q: 'Which stage sits between the camera file and ACEScg?',
-      choices: ['The IDT', 'The RRT', 'The ODT', 'The display'],
+      q: 'Which pipeline stage converts camera log footage into scene-linear ACEScg?',
+      choices: [
+        'The IDT (Input Device Transform)',
+        'The RRT (Reference Rendering Transform)',
+        'The ODT (Output Device Transform)',
+        'The display screen itself'
+      ],
       answer: 0,
-      why: 'The Input Device Transform decodes the camera’s log curve and primaries into the scene-referred ACES working space.',
+      why: 'The IDT (Input Device Transform) undoes the camera’s logarithmic tone curve and maps its sensor gamut into the shared scene-linear ACES working space.',
       visual: drawPipeline
     },
     {
       module: 'pipeline',
-      q: 'Which stage is scene-linear in a standard ACES pipeline?',
-      choices: ['The camera file', 'The working space (ACEScg)', 'The ODT', 'The display'],
+      q: 'In a standard ACES pipeline, where are pixel values strictly scene-linear (doubling light doubles numbers)?',
+      choices: [
+        'Inside the camera log file',
+        'Inside the working space (ACEScg)',
+        'After the ODT (display encoding)',
+        'Inside an 8-bit JPEG monitor buffer'
+      ],
       answer: 1,
-      why: 'The working space is where compositing math happens in scene-linear light; the file and the display are encoded.'
+      why: 'The working space (ACEScg) keeps values proportional to physical light rays (scene-linear) so compositing, motion blur, and 3D lighting math add physically. Camera files use log encoding; displays use gamma or PQ.',
     },
     {
       module: 'pipeline',
-      q: 'What does the RRT do?',
-      choices: ['Decodes the camera file', 'Maps scene-linear light to display-referred', 'Encodes sRGB for the monitor', 'Stores the grade'],
+      q: 'What is the job of the RRT (Reference Rendering Transform)?',
+      choices: [
+        'Decoding the camera log curve',
+        'Compressing unbounded scene-linear light into an idealized display-referred image',
+        'Converting 8-bit integers to sRGB voltage',
+        'Saving EXR metadata headers'
+      ],
       answer: 1,
-      why: 'The RRT applies the filmic tone mapping and produces an idealized display-referred image; the ODT adapts that for a specific display.'
+      why: 'The RRT applies the filmic S-curve tone map—rolling off bright HDR highlights gently into an idealized cinema look—before the ODT adapts that look to a specific screen (like sRGB or Rec.2020 PQ).'
     },
     {
       module: 'light',
-      q: 'Two different spectra produce the same XYZ. What is that called?',
-      choices: ['Noise', 'Metamerism', 'Clipping', 'Chromatic adaptation'],
+      q: 'Two lights have completely different Spectral Power Distributions (SPDs), yet match identically in CIE XYZ. What is that phenomenon?',
+      choices: ['Shot noise', 'Metamerism', 'Highlight clipping', 'White balance drift'],
       answer: 1,
-      why: 'The eye integrates each spectrum through three cone responses. If the three integrals match, the color matches even when the spectra differ.'
+      why: 'Human eyes integrate each full wavelength spectrum through just three cone responses (summarized by CIE XYZ). Because infinitely many spectra can sum to the same three cone integrals, different spectra can look identical—a match called metamerism.'
     },
     {
       module: 'light',
-      q: 'Which quantity is physical power per area per solid angle?',
-      choices: ['Luminance', 'Illuminance', 'Radiance', 'Exposure'],
+      q: 'Which light measurement is purely physical energy per area per solid angle, before human eye sensitivity is applied?',
+      choices: [
+        'Luminance (eye-weighted glow)',
+        'Illuminance (light falling on a surface)',
+        'Radiance (raw physical ray power)',
+        'Exposure value (EV)'
+      ],
       answer: 2,
-      why: 'Radiance is the physical measure. Luminance is radiance weighted by human sensitivity; illuminance is flux arriving on a surface.'
+      why: 'Radiance measures pure physical electromagnetic power along a ray. Luminance weights radiance by the eye’s V(λ) sensitivity curve (peaking in green), while illuminance measures total light arriving onto a surface.'
     },
     {
       module: 'light',
-      q: 'What do the two spectra demonstrate?',
-      choices: ['The same color from different spectra', 'The same spectrum at different exposures', 'A color-space transform', 'Sensor noise'],
+      q: 'What do the solid and dashed curves in this spectrum comparison prove?',
+      choices: [
+        'The same perceived color produced by two completely different spectra (metamers)',
+        'The exact same light source captured at two exposures',
+        'A matrix conversion between sRGB and ACEScg',
+        'Electronic sensor read noise'
+      ],
       answer: 0,
-      why: 'The solid and dashed spectra are metamers: different physical distributions that produce the same XYZ and therefore the same color.',
+      why: 'Solid and dashed are metamers: completely different physical distributions across 380–700 nm wavelengths that land on the exact same CIE XYZ triplet—appearing identical to the eye, though camera filters may see them slightly differently.',
       visual: drawSPD
     },
     {
       module: 'vision',
-      q: 'The marker sits outside the sRGB triangle. What does that mean?',
-      choices: ['It is outside the sRGB gamut', 'It is brighter than white', 'It is outside the spectral locus', 'It has no luminance'],
+      q: 'The marker sits outside the dashed sRGB triangle on the CIE xy chromaticity diagram. What does that mean?',
+      choices: [
+        'It lies outside the sRGB color gamut (an sRGB screen cannot physically mix it)',
+        'It is simply brighter than monitor white',
+        'It lies outside real visible wavelengths (imaginary color)',
+        'It has zero luminance (pitch black)'
+      ],
       answer: 0,
-      why: 'A chromaticity outside the triangle needs a negative amount of one primary. A display must gamut-map it to show something.',
+      why: 'On the CIE xy horseshoe, a display gamut triangle encloses every hue-saturation mix its three LED primaries can build positively. Outside that triangle requires a negative primary amount, so a standard display must clip or gamut-map it toward the border.',
       visual: function (el) { drawCIE(el, { space: 'rec709', point: [0.55, 0.48] }); }
     },
     {
       module: 'vision',
-      q: 'What does Y add to x and y?',
-      choices: ['Hue', 'Saturation', 'Luminance', 'White point'],
+      q: 'In the full CIE xyY coordinate system, what crucial missing dimension does Y supply that (x, y) lack?',
+      choices: ['Hue angle', 'Purity / saturation', 'Luminance (perceived brightness)', 'Correlated color temperature'],
       answer: 2,
-      why: 'x and y fix the chromaticity; Y fixes brightness. The same xy at a different Y is the same color at a different luminance.'
+      why: 'The chromaticity coordinates (x, y) strip away brightness so every shade lies flat on the horseshoe map; Y restores luminance. Two shades at identical (x, y) with Y = 0.05 vs Y = 0.8 look like dark olive vs bright lime.'
     },
     {
       module: 'vision',
-      q: 'What is the straight edge of the horseshoe?',
-      choices: ['The line of purples', 'The 520 nm locus', 'The D65 white point', 'The sRGB gamut'],
+      q: 'On the CIE horseshoe diagram, what is the straight diagonal bottom edge connecting deep red to deep violet?',
+      choices: [
+        'The line of purples (non-spectral mixtures of red + violet)',
+        'Monochromatic green lasers around 520 nm',
+        'The D65 daylight white locus',
+        'The limit of the sRGB triangle'
+      ],
       answer: 0,
-      why: 'The straight edge is not a wavelength. It is the set of mixtures of the two spectral extremes — the line of purples.'
+      why: 'No single wavelength produces magenta or purple. The straight bottom border—the line of purples—is formed only by mixing the two opposite extremes of the visible spectrum (blue-violet ~380 nm and deep red ~700 nm).'
     },
     {
       module: 'transfer',
-      q: 'Which curve is LogC4?',
+      q: 'In this plot of OETFs (Optical-to-Electrical Transfer Functions), which curve is ARRI LogC4?',
       choices: ['A', 'B', 'C'],
       answer: 2,
-      why: 'LogC4 encodes 18% gray at about 0.278, the lowest of these three. LogC3 is around 0.391 and sRGB around 0.461.',
+      why: 'LogC4 allocates more upper code room for extreme HDR highlight stops, so it maps 18% middle gray lowest of the three (~0.278). LogC3 places 18% gray around ~0.391, while display-referred sRGB places it highest at ~0.461.',
       visual: function (el) { drawCurves(el, ['srgb', 'logc3', 'logc4']); }
     },
     {
       module: 'transfer',
-      q: 'At 18% scene gray, which curve gives the lowest code value?',
+      q: 'At 18% scene middle gray (0.18 linear), which transfer curve outputs the lowest code value?',
       choices: ['sRGB', 'Rec.709', 'LogC3', 'LogC4'],
       answer: 3,
-      why: 'The 18% code values are roughly sRGB 0.461, Rec.709 0.409, LogC3 0.391 and LogC4 0.278.'
+      why: 'Because LogC4 spans the widest highlight headroom in scene stops, it parks 18% middle gray lowest (~0.278), leaving roughly 72% of the code range above middle gray for highlights—compared to LogC3 (~0.391), Rec.709 (~0.409), and sRGB (~0.461).'
     },
     {
       module: 'transfer',
-      q: 'PQ’s input is…',
-      choices: ['scene-linear 0–1', 'normalized absolute luminance (0–10,000 nits)', 'relative scene light', 'ACEScct'],
+      q: 'Unlike relative camera logs, what does the HDR PQ (Perceptual Quantizer) transfer curve take as its input?',
+      choices: [
+        'Relative scene-linear 0–1 values scaled to white paper',
+        'Normalized absolute display luminance (0 to 10,000 nits)',
+        'Arbitrary uncalibrated exposure stops',
+        'ACEScct grading log values'
+      ],
       answer: 1,
-      why: 'PQ is an absolute HDR curve: its input is normalized luminance, where 0.01 means 100 nits and 1.0 means 10,000 nits.'
+      why: 'PQ is an absolute HDR curve tied to physical screen nits (candela per square meter): an input of 0.01 represents exactly 100 nits (SDR paper white), and 1.0 represents 10,000 nits.'
     },
     {
       module: 'spaces',
-      q: 'Which gamut is highlighted?',
-      choices: ['Rec.709', 'DCI-P3', 'ACEScg (AP1)', 'ACES2065-1 (AP0)'],
+      q: 'Which RGB color-space triangle is highlighted on this CIE xy diagram?',
+      choices: ['Rec.709 (sRGB)', 'DCI-P3', 'ACEScg (AP1)', 'ACES2065-1 (AP0)'],
       answer: 2,
-      why: 'The highlighted triangle is wider than Rec.709 and P3, and sits inside the locus. That is AP1, the ACEScg gamut.',
+      why: 'The highlighted triangle noticeably exceeds both Rec.709 and DCI-P3 while keeping its primaries practical for rendering math—identifying AP1, the gamut used by the ACEScg compositing space.',
       visual: function (el) { drawCIE(el, { space: 'ap1' }); }
     },
     {
       module: 'spaces',
-      q: 'A color produces a negative green in Rec.709. What does that mean?',
-      choices: ['It is brighter than white', 'It is outside the Rec.709 gamut', 'The white point is wrong', 'It is infrared'],
+      q: 'Converting an ultra-saturated cyan-green produces G = 0.85, B = 0.40, and R = -0.18 in Rec.709. What does that negative channel mean?',
+      choices: [
+        'The pixel exceeds monitor peak white brightness',
+        'The color lies outside the Rec.709 gamut triangle',
+        'The D65 white point was omitted',
+        'It contains invisible infrared light'
+      ],
       answer: 1,
-      why: 'The color needs a negative amount of the green primary. It lies outside the Rec.709 triangle and must be gamut-mapped.'
+      why: 'Any chromaticity outside an RGB gamut triangle requires subtracting one of the three primaries—producing a negative RGB channel. Narrow displays cannot emit negative light, so that color must be gamut-mapped inward.'
     },
     {
       module: 'spaces',
-      q: 'Why does ACEScg use AP1 rather than Rec.709?',
-      choices: ['To hold saturated practicals without negative channels', 'To make the image look filmic', 'To reduce bit depth', 'To avoid white point adaptation'],
+      q: 'Why do VFX and 3D render engines compute lighting in ACEScg (AP1) instead of Rec.709?',
+      choices: [
+        'To hold deeply saturated LEDs and neon lights without negative RGB channels',
+        'To automatically bake in a filmic highlight roll-off',
+        'To halve file sizes on disk',
+        'To avoid white-point adaptation'
+      ],
       answer: 0,
-      why: 'AP1 is wide enough for saturated LEDs and practicals, so the compositing math stays positive, while remaining smaller than AP0’s imaginary primaries.'
+      why: 'Multiplying negative RGB channels in shaders or blurs creates mathematical artifacts. AP1 is wide enough to hold most real-world neon and laser saturation inside positive numbers, while avoiding AP0’s needlessly extreme imaginary primaries.'
     },
     {
       module: 'two-axes',
-      q: 'Scene-linear and wide-gamut are…',
-      choices: ['The same property', 'Independent properties', 'Two names for ACEScct', 'Only relevant to displays'],
+      q: '“Linear vs. Log” (transfer curve) and “Rec.709 vs. AP1” (gamut primaries) describe…',
+      choices: [
+        'Two names for the exact same setting',
+        'Two completely independent axes (either can change alone)',
+        'Two synonyms for ACEScct',
+        'Settings used only inside LCD panels'
+      ],
       answer: 1,
-      why: 'The transfer function and the primaries are independent axes. ACEScg happens to be linear and wide, but either can change without the other.'
+      why: 'A color space always has two independent pieces: the transfer function (how stops of brightness map to code numbers) and the gamut primaries (where Red, Green, and Blue sit on the CIE map). Either axis can vary independently.'
     },
     {
       module: 'two-axes',
-      q: 'Which panel is the properly displayed in-gamut chart?',
+      q: 'One panel draws raw scene-linear numbers directly to an sRGB screen; the other encodes for sRGB. Which shows the calibrated chart?',
       choices: ['A', 'B'],
       answer: 1,
-      why: 'The raw buffer interprets linear code values as sRGB, so it looks dark. The proper display decodes the tag and encodes for the display.',
+      why: 'Linear values shown raw without an sRGB OETF (Opto-Electronic Transfer Function) look crushed and overly dark in midtones because the monitor expects a gamma-curved signal. Panel B is properly encoded for display.',
       visual: drawTwoAxes
     },
     {
       module: 'two-axes',
-      q: 'An AP1 red emitter is encoded to Rec.709. Why can’t it be recovered?',
-      choices: ['The negative green/blue were clipped at encode', 'The file was compressed with H.264', 'The display is too bright', 'The white point was D50'],
+      q: 'An intense ACEScg (AP1) red emitter is saved directly into a clamped integer Rec.709 image. Why can’t decoding restore its original hue?',
+      choices: [
+        'Any negative green/blue channels required outside Rec.709 were clipped to zero at save time',
+        'The H.264 bitstream always deletes red wavelengths',
+        'Monitor luminance cannot exceed 100 nits',
+        'The D50 white point shifted it'
+      ],
       answer: 0,
-      why: 'Rec.709 cannot represent the color: the encoder clips the negative channels. Decoding cannot invent the values that were thrown away.'
+      why: 'Encoding a wide-gamut color into a clamped 0–1 narrow gamut clips off the negative channel coordinates at the gamut wall. Once discarded at integer quantization/clamping, an inverse matrix cannot reconstruct the lost distance.'
     },
     {
       module: 'ocio',
-      q: 'Which chain is correctly tagged for the LogC3/AWG3 file?',
+      q: 'The camera file on disk is ARRI LogC3 / AWG3. Which OCIO Read-node chain decodes it accurately?',
       choices: ['Chain A', 'Chain B'],
       answer: 0,
-      why: 'The Read tag must match the file. The Studio config contains the ARRI LogC3 input; reading the LogC3 file as sRGB is a wrong promise.',
+      why: 'In OpenColorIO (OCIO), the Read node’s Input tag is a promise specifying which IDT (Input Device Transform) decodes the file. Selecting ARRI LogC3 in the Studio config restores neutral exposure and skin tones; tagging it as sRGB breaks contrast and hue.',
       visual: drawOCIO
     },
     {
       module: 'ocio',
-      q: 'Why does switching the working space not change the final image?',
-      choices: ['It re-expresses the same scene through a correct chain', 'The working space is ignored', 'The display clamps everything', 'The view transform cancels it'],
+      q: 'When every Read tag and View transform stay matched, why does switching working space between ACEScg (AP1) and ACES2065-1 (AP0) leave the final image identical?',
+      choices: [
+        'OCIO converts between AP1 and AP0 as exact linear coordinates of the same underlying light',
+        'The working space selector is ignored by OCIO',
+        'Monitors clamp AP0 down to AP1 automatically',
+        'The RRT cancels working-space primaries'
+      ],
       answer: 0,
-      why: 'AP1 and AP0 are different coordinates for the same scene. A correct chain converts through the working space without changing the color.'
+      why: 'AP1 and AP0 are just two sets of RGB basis vectors describing the exact same CIE XYZ scene light. Converting in, doing linear scaling, and converting out through matched View transforms produces the exact same display pixels.'
     },
     {
       module: 'ocio',
-      q: 'What does the ACES CG config lack?',
-      choices: ['Camera-log input transforms', 'ACEScg', 'A display transform', 'A working space'],
+      q: 'What critical pipeline ingredient is intentionally omitted from the lightweight ACES CG OCIO config?',
+      choices: [
+        'Camera-log Input Device Transforms (IDTs such as ARRI LogC3)',
+        'The ACEScg (AP1) working space',
+        'An ACES View transform for monitors',
+        'A linear matrix for sRGB textures'
+      ],
       answer: 0,
-      why: 'The CG config is built for renders, not camera footage. It has sRGB, ACEScg, ACES2065-1 and Linear Rec.709, but no ARRI LogC3.'
+      why: 'A CG-only OCIO config omits camera-log manufacturer IDTs to stay lean for 3D renderers—so attempting to open raw camera footage under it leaves no matching ARRI LogC3 tag.'
     },
     {
       module: 'tonemap',
-      q: 'Which curve is AgX?',
+      q: 'Comparing tone mappers across scene exposure stops, which curve is AgX?',
       choices: ['A', 'B', 'C'],
       answer: 2,
-      why: 'AgX sits highest in the midtones of these three. ACES is the filmic reference; Clip has the hard corner and no roll-off.',
+      why: 'Curve C shows AgX lifting cleanly through the midtones while desaturating extreme emitters smoothly toward white to preserve hue—unlike Clip (A, flat ceiling cutoff) or classic ACES 1.x (B, stronger midtone toe/shoulder).',
       visual: drawTone
     },
     {
       module: 'tonemap',
-      q: 'Why is a tone map not a transfer function?',
-      choices: ['It is not reversible; it changes scene light into display light', 'It only works on HDR', 'It is a matrix', 'It is part of the file'],
+      q: 'Why is a tone mapper fundamentally different from an OETF/EOTF transfer function?',
+      choices: [
+        'It is an artistic, lossy rendering from unbounded scene light to bounded display light—not an exact mathematical inverse',
+        'It only operates inside HDR10 televisions',
+        'It consists purely of a 3×3 color matrix',
+        'It is embedded inside every RAW file header'
+      ],
       answer: 0,
-      why: 'A transfer function encodes or decodes a signal. A tone map is a look: it compresses scene-referred light into a display-referred image and cannot be undone exactly.'
+      why: 'A transfer function (like LogC3 or sRGB) is strictly invertible between two forms of the same signal. A tone mapper solves a creative look problem—compressing infinite highlights into 0–1 screen light—which cannot be undone cleanly.'
     },
     {
       module: 'tonemap',
-      q: 'What does the histogram show?',
-      choices: ['The distribution of scene luminance', 'The gamut triangles', 'The white point', 'The codec bitrate'],
+      q: 'In the tone-mapping graph, what does the shaded gray histogram underneath the curves visualize?',
+      choices: [
+        'How many scene pixels fall at each brightness stop as exposure changes',
+        'The size of the sRGB vs. AP1 triangles',
+        'The camera’s white-point Kelvin value',
+        'Video compression bitrate spikes'
+      ],
       answer: 0,
-      why: 'The histogram shows where the scene’s luminance sits. Exposure shifts it; the tone curve decides which part gets compressed.'
+      why: 'The histogram plots the distribution of scene luminance in stops. Sliding exposure shifts all those pixel values left or right under the curve so you can see whether bright pixels sit on the shoulder roll-off or hit the hard clip ceiling.'
     },
     {
       module: 'grade',
-      q: 'Where does an ACES look/LMT sit?',
-      choices: ['Before the RRT, applied in ACEScct', 'After the ODT', 'In the display', 'In the camera file'],
+      q: 'In an ACES color-managed pipeline, where should a creative CDL look or LMT (Look Modification Transform) be applied?',
+      choices: [
+        'Before the RRT (tone mapper), inside logarithmic ACEScct grading space',
+        'After the ODT on final 8-bit sRGB frames',
+        'Inside the OLED monitor hardware LUT only',
+        'Before demosaicing the raw Bayer sensor pattern'
+      ],
       answer: 0,
-      why: 'The look is authored in log (ACEScct), converted back to ACEScg, then passed through the RRT and ODT.'
+      why: 'Colorists grade in ACEScct (a logarithmic grading curve) before the RRT/ODT view transform. Keeping the look upstream preserves linear highlight headroom and lets the same creative grade drive HDR and SDR deliveries cleanly.'
     },
     {
       module: 'grade',
-      q: 'Offset in ACEScct behaves like…',
-      choices: ['A lift in log space', 'A matrix rotation', 'A white point change', 'A codec'],
+      q: 'In logarithmic ACEScct space, what does adjusting the CDL Offset slider primarily act like?',
+      choices: [
+        'A smooth overall shadow lift across dark stops without milky display flare',
+        'Rotating primary hues around D65 white',
+        'Changing the camera’s white balance filter',
+        'Enabling 4:2:0 chroma subsampling'
+      ],
       answer: 0,
-      why: 'In log, Offset lifts the shadows predictably. In display-linear it acts like flare or exposure added to the display signal.'
+      why: 'Because ACEScct spreads shadow stops evenly on a log scale, adding a constant Offset lifts blacks gently like traditional printer lights/lift—whereas adding that same constant in display-linear after RRT washes out the whole image like lens flare.'
     },
     {
       module: 'grade',
-      q: 'Why is grading after the RRT a problem?',
-      choices: ['Highlights are already compressed; the grade can clip or crush them', 'The image is scene-linear', 'The colors are not tagged', 'The LUT is missing'],
+      q: 'Why does pushing a CDL grade after the RRT (in display-linear space) break highlights so quickly?',
+      choices: [
+        'The RRT already compressed all highlights tightly beneath 1.0, so boosting contrast slams them into flat clipping',
+        'Post-RRT frames revert back to unbounded scene-linear light',
+        'OCIO removes all primary matrices after the RRT',
+        'It switches the monitor gamut from sRGB to AP0'
+      ],
       answer: 0,
-      why: 'The RRT has already squeezed the highlights into display range. A post-RRT grade can clip values that were still recoverable in scene-linear.'
+      why: 'Once the RRT compresses 10+ stops of highlight headroom down into the narrow top slice below 1.0, any post-RRT Slope or Power push destroys highlight separation instead of recovering detail from scene-referred space.'
     },
     {
       module: 'sensor',
-      q: 'Which panel is the Bayer raw buffer?',
+      q: 'Which of these three panes shows the raw single-channel Bayer CFA (Color Filter Array) sensor readout before demosaicing?',
       choices: ['A', 'B', 'C'],
       answer: 1,
-      why: 'Each photosite samples one channel. Panel B shows the raw mosaic; A is the original scene and C is the demosaiced reconstruction.',
+      why: 'Each silicon photosite only records one color filter (Red, Green, or Blue in a 2×2 RGGB mosaic). Pane B shows that checkerboard raw signal; A is the true optical image hitting the lens, and C is the full-color demosaiced reconstruction.',
       visual: drawBayer
     },
     {
       module: 'sensor',
-      q: 'Why are 50% of Bayer photosites green?',
-      choices: ['Green carries most of the luminance detail', 'The sensor has more green LEDs', 'To reduce file size', 'To avoid white balance'],
+      q: 'Why does a standard RGGB Bayer mosaic devote 50% of its photosites to green and only 25% each to red and blue?',
+      choices: [
+        'Human vision relies primarily on green wavelengths for perceived brightness (luminance) and fine edge sharpness',
+        'Red and blue silicon diodes cost twice as much to manufacture',
+        'To reduce raw camera file bit depth',
+        'To skip white-balance multipliers in post'
+      ],
       answer: 0,
-      why: 'Human vision is most sensitive to green, and luminance detail matters most. The extra green samples improve the reconstructed luma.'
+      why: 'Our eyes’ V(λ) luminance response peaks in the green middle of the spectrum and carries nearly all spatial sharpness. Sampling green twice as densely gives demosaicing algorithms sharp luminance detail.'
     },
     {
       module: 'sensor',
-      q: 'Raise ISO and compensate with the shutter. What happens?',
-      choices: ['Brightness returns, noise increases, dynamic range shrinks', 'Everything returns to ISO 100', 'The highlights expand', 'The sensor becomes more sensitive'],
+      q: 'With aperture locked, you speed up the shutter by 2 stops (cutting light to ¼) and raise ISO from 100 to 400 (+2 stops gain) to compensate. What actually happens?',
+      choices: [
+        'Midtone brightness matches again, but fewer photons hit the sensor—raising noise and shrinking highlight headroom',
+        'The final image is completely identical to shooting at ISO 100',
+        'Highlight dynamic range expands by 2 extra stops',
+        'The silicon photosites become physically 4× more sensitive to photons'
+      ],
       answer: 0,
-      why: 'You traded light for gain. The signal comes back to the same level, but fewer photons reached the sensor, so the noise is worse and the usable range is smaller.'
+      why: 'ISO is electronic voltage gain applied after photons are caught, not higher physical light sensitivity. Boosting ISO restores midtone brightness on screen, but fewer photons means worse photon shot noise and a 2-stop lower sensor clipping ceiling.'
     },
     {
       module: 'compress',
-      q: 'Which panel is 4:2:0?',
+      q: 'Which zoomed crop demonstrates 4:2:0 chroma subsampling?',
       choices: ['A', 'B'],
       answer: 1,
-      why: '4:2:0 keeps a quarter of the chroma samples. Panel B’s colored checkerboard is averaged; luma stays full resolution.',
+      why: 'In 4:2:0 video, full-resolution brightness (luma Y) is kept for every pixel, while blue/red color difference (Cb/Cr) is averaged across each 2×2 square of pixels—visibly smearing the sharp colored edges in Panel B while brightness stays crisp.',
       visual: drawChroma
     },
     {
       module: 'compress',
-      q: 'What does 10-bit buy over 8-bit?',
-      choices: ['Four times the code values and smoother gradients', 'More dynamic range in the scene', 'A wider gamut', 'A free codec'],
+      q: 'What does recording 10-bit video buy you over 8-bit video in the same transfer curve?',
+      choices: [
+        'Four times as many discrete brightness steps per channel (1,024 vs. 256) to prevent sky banding during grading',
+        'Two extra stops of bright highlight dynamic range in the lens',
+        'A wider triangle of RGB gamut primaries',
+        'Zero-cost lossless compression'
+      ],
       answer: 0,
-      why: 'Two more bits per channel mean four times the code values: smoother gradients and more headroom for grading, not more scene dynamic range by itself.'
+      why: 'Each added bit doubles the discrete integer steps per channel, so going from 8-bit (256 steps) to 10-bit (1,024 steps) quarters rounding step size—keeping smooth gradients free of contour stripes under color grading.'
     },
     {
       module: 'compress',
-      q: 'Which codec for a VFX plate?',
-      choices: ['ProRes 4444 XQ or EXR', 'H.264', 'H.265', 'JPEG'],
+      q: 'You are delivering a VFX plate for green-screen keying, optical glow, and heavy color grading. Which format matches the job?',
+      choices: [
+        'ProRes 4444 XQ or OpenEXR',
+        '8-bit 4:2:0 H.264',
+        '8-bit 4:2:0 H.265',
+        'Standard JPEG sequence'
+      ],
       answer: 0,
-      why: 'A plate needs 4:4:4 color, high bit depth and minimal compression. H.264/H.265 would starve the key and the grade.'
+      why: 'Keying needs clean un-smeared 4:4:4 chroma edges, and VFX glows/grading need 12-bit or floating-point EXR highlight headroom. Delivery formats like 8-bit 4:2:0 H.264/H.265 discard chroma resolution and headroom to shrink streaming bitrates.'
     }
   ];
 
@@ -699,7 +814,7 @@
         '    <h1>' + esc(content.title) + '</h1>',
         '    <p class="lede">' + esc(content.lede) + '</p>',
         '  </header>',
-        '  <div class="callout"><div class="callout-label">In one sentence</div><p>' + esc(content.oneSentence) + '</p></div>',
+        '  <div class="callout"><div class="callout-label">Core takeaway (plain English)</div><p>' + esc(content.oneSentence) + '</p></div>',
         '  <section class="recap-dashboard" id="recap-dashboard"></section>',
         '  <section class="recap-quiz" id="recap-quiz"></section>',
         '  <div class="module-foot">',
@@ -765,8 +880,8 @@
           var quiz = readQuiz();
           quizEl.innerHTML = '<div class="quiz-start panel">' +
             '<div class="quiz-start-num">' + TOTAL + '</div>' +
-            '<div class="quiz-start-copy"><h2>Three questions per layer</h2>' +
-            '<p>No timer. Answer, read the why, then move on. Use <b>1–4</b> to answer and <b>Enter</b> for next.</p>' +
+            '<div class="quiz-start-copy"><h2>Final knowledge check: 3 questions per module</h2>' +
+            '<p>Untimed review across every layer from physical light rays to final video compression. After each pick, read the plain-English breakdown before continuing. Shortcuts: keys <b>1–4</b> to answer, <b>Enter</b> for next.</p>' +
             (quiz.best ? '<p class="quiz-best">Best ' + quiz.best + ' / ' + TOTAL + '</p>' : '') +
             '</div><button class="btn btn-accent" id="recap-start">Start the recap</button></div>';
           view.querySelector('#recap-start').addEventListener('click', function () {
@@ -871,10 +986,10 @@
         var s = score();
         var pct = Math.round((s / TOTAL) * 100);
         var by = byModule(state.answers);
-        var message = pct >= 90 ? 'The pipeline is yours.'
-          : pct >= 70 ? 'Solid. Revisit the misses below.'
-          : pct >= 50 ? 'A good map. A few layers need a second pass.'
-          : 'Start with the modules behind the misses; then retry.';
+        var message = pct >= 90 ? 'Strong command of the full pipeline—from physical spectra through ACES to final delivery.'
+          : pct >= 70 ? 'Solid foundation. Review the missed breakdowns below to lock down any shaky terms.'
+          : pct >= 50 ? 'Good start—a few pipeline layers need a quick revisit in their interactive modules.'
+          : 'Great warm-up: jump back into the modules behind any misses below, then give the recap another pass.';
 
         var rows = CL.lessons.modules.filter(function (m) { return by[m.id]; }).map(function (m) {
           var d = by[m.id];

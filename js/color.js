@@ -552,9 +552,9 @@
   ];
 
   var PIPELINE_PROBES = [
-    { id: 'gray18', label: '18% Gray', rgb: [0.18, 0.18, 0.18], desc: 'Scene-linear mid-gray anchor (AP1)' },
-    { id: 'window', label: 'Hot Window [24, 19, 13]', rgb: [24.0, 19.0, 13.0], desc: 'Bright warm window (+7 EV above 18%)' },
-    { id: 'emitter', label: 'Saturated Emitter', rgb: [1.35, 0.04, 0.02], desc: 'Wide-gamut AP1 practical (outside Rec.709)' }
+    { id: 'gray18', label: '18% Middle Gray', rgb: [0.18, 0.18, 0.18], desc: 'Standard middle-gray card (reflects 18% of light in scene-linear space)' },
+    { id: 'window', label: 'Bright Window [24, 19, 13]', rgb: [24.0, 19.0, 13.0], desc: 'Sunlit window (+7 stops brighter than middle gray — far above screen 1.0)' },
+    { id: 'emitter', label: 'Vivid Neon Red', rgb: [1.35, 0.04, 0.02], desc: 'Saturated wide-gamut AP1 light (outside a standard sRGB monitor triangle)' }
   ];
 
   var PIPELINE_DEBUG_PRESETS = [
@@ -562,25 +562,25 @@
       id: 'missing-idt',
       label: '1. Missing IDT',
       slots: ['scene', 'sensor', 'log', 'file', null, 'working', 'grade', 'rrt', 'odt', 'display'],
-      summary: 'Camera file bypasses IDT straight into ACEScg — LogC3/AWG3 enters the working space.'
+      summary: 'Camera file skips the IDT (Input Device Transform) straight into ACEScg — LogC3 storage codes are treated as linear light.'
     },
     {
       id: 'grade-after-rrt',
       label: '2. Grade after RRT',
       slots: ['scene', 'sensor', 'log', 'file', 'idt', 'working', 'rrt', 'grade', 'odt', 'display'],
-      summary: 'CDL grade sits in display space after RRT tone mapping — blacks lift and highlights clip.'
+      summary: 'Color grade (CDL) sits after RRT tone mapping in display space — shadow lifts create milky haze and highlights clip.'
     },
     {
       id: 'log-to-display',
       label: '3. Log → Display',
       slots: ['scene', 'sensor', 'log', 'file', null, null, null, null, null, 'display'],
-      summary: 'LogC3 storage file sent straight to the sRGB monitor with no IDT, RRT, or ODT.'
+      summary: 'LogC3 storage file goes straight to the sRGB monitor with no IDT decode or tone mapping — image looks flat and pale.'
     },
     {
       id: 'missing-odt',
       label: '4. Missing ODT',
       slots: ['scene', 'sensor', 'log', 'file', 'idt', 'working', 'grade', 'rrt', null, 'display'],
-      summary: 'Idealized linear AP1 output from RRT hits the sRGB monitor with no ODT.'
+      summary: 'Tone-mapped RRT output (still linear AP1) hits the sRGB monitor with no ODT — shadows crush dark and colors shift.'
     }
   ];
 
@@ -619,15 +619,15 @@
 
     if (stageId === 'scene') {
       if (collectDiag && (stepIdx > 0 || domain !== 'scene' || tf !== 'linear')) {
-        warnings.push('Scene light belongs at the very start of capture (unbounded physical radiance).');
+        warnings.push('Scene light belongs at the very start of the chain (physical light before any camera or file).');
       }
       outDomain = 'scene';
       outTf = 'linear';
       outGamut = 'ap1';
     } else if (stageId === 'sensor') {
       if (collectDiag) {
-        if (domain !== 'scene') warnings.push('Sensor expects physical scene light, not ' + domain + '-referred values.');
-        if (tf !== 'linear') warnings.push('Sensor counts linear photons, not ' + tf + ' code values.');
+        if (domain !== 'scene') warnings.push('Sensor expects real-world scene light, not ' + domain + '-referred numbers.');
+        if (tf !== 'linear') warnings.push('Sensor counts linear photons, not ' + tf + '-encoded values.');
       }
       var awg = convertAny(rgb, gamut, 'awg3');
       for (var si = 0; si < 3; si++) {
@@ -639,8 +639,8 @@
       outGamut = 'awg3';
     } else if (stageId === 'log') {
       if (collectDiag) {
-        if (tf !== 'linear') warnings.push('Double encoding: Log encode expects linear light, received ' + tf + '.');
-        if (domain === 'display') warnings.push('Log encoding display-referred pixels compresses an already tone-mapped image.');
+        if (tf !== 'linear') warnings.push('Double encoding: Log encode expects linear light, but received ' + tf + ' values.');
+        if (domain === 'display') warnings.push('Applying Log encode to display-referred pixels squeezes an already tone-mapped image.');
       }
       for (var li = 0; li < 3; li++) {
         outRgb[li] = LogC3.encode(Math.max(rgb[li], 0));
@@ -649,8 +649,8 @@
       outTf = 'logc3';
     } else if (stageId === 'file') {
       if (collectDiag) {
-        if (tf === 'linear') warnings.push('10-bit integer file clipped linear HDR values above 1.0 — encode to Log first!');
-        if (domain === 'display') warnings.push('Camera file expects log storage codes, not display-referred pixels.');
+        if (tf === 'linear') warnings.push('Highlight clip: 10-bit integer files store 0.0–1.0 only, so un-logged HDR values above 1.0 are cut off!');
+        if (domain === 'display') warnings.push('Camera file expects log-encoded storage values, not display-referred pixels.');
       }
       for (var fi = 0; fi < 3; fi++) {
         if (rgb[fi] < -1e-6 || rgb[fi] > 1 + 1e-6) clipped = true;
@@ -659,9 +659,9 @@
       outDomain = domain === 'display' ? 'display' : 'storage';
     } else if (stageId === 'idt') {
       if (collectDiag) {
-        if (tf !== 'logc3') warnings.push('IDT expects LogC3 camera code values, received ' + tf + ' — decoding anyway distorts contrast!');
-        if (gamut !== 'awg3') warnings.push('IDT expects AWG3 camera primaries, received ' + gamut + '.');
-        if (domain === 'display') warnings.push('Applying a camera IDT to display-referred data invents fake HDR.');
+        if (tf !== 'logc3') warnings.push('IDT expects LogC3 camera storage numbers, but received ' + tf + ' — decoding anyway distorts contrast.');
+        if (gamut !== 'awg3') warnings.push('IDT expects ARRI Wide Gamut 3 (AWG3) camera colors, but received ' + gamut + '.');
+        if (domain === 'display') warnings.push('Applying a camera IDT to display-referred pixels invents fake highlights and bends midtones.');
       }
       var linCam = [LogC3.decode(rgb[0]), LogC3.decode(rgb[1]), LogC3.decode(rgb[2])];
       outRgb = AWG3.toAp1(linCam);
@@ -670,9 +670,9 @@
       outGamut = 'ap1';
     } else if (stageId === 'working') {
       if (collectDiag) {
-        if (tf !== 'linear') warnings.push('ACEScg received ' + tf + ' instead of scene-linear — missing IDT breaks physical math.');
-        if (domain === 'display') warnings.push('ACEScg received display-referred values instead of scene-referred light.');
-        if (gamut !== 'ap1' && gamut !== 'ap0') warnings.push('Primaries are still ' + gamut + ', not ACES AP1 — missing IDT matrix.');
+        if (tf !== 'linear') warnings.push('ACEScg working space received ' + tf + ' values instead of linear light — missing IDT breaks blurs, glows, and merges.');
+        if (domain === 'display') warnings.push('ACEScg working space received display-referred pixels instead of scene-referred light.');
+        if (gamut !== 'ap1' && gamut !== 'ap0') warnings.push('Colors are still in ' + gamut + ' instead of ACES AP1 — missing IDT primary conversion.');
       }
       if (gamut === 'ap0') {
         outRgb = convert(rgb, 'ap0', 'ap1');
@@ -682,12 +682,12 @@
     } else if (stageId === 'grade') {
       if (domain === 'display') {
         if (collectDiag) {
-          warnings.push('Grade placed after RRT! Grading display-referred pixels lifts blacks like flare and clips highlights.');
+          warnings.push('Grade placed after RRT! Adjusting shadows and gain on display-referred pixels lifts black into haze and clips highlights.');
         }
         outRgb = cdl(rgb, PIPELINE_GRADE.slope, PIPELINE_GRADE.offset, PIPELINE_GRADE.power, PIPELINE_GRADE.sat);
       } else if (tf !== 'linear') {
         if (collectDiag) {
-          warnings.push('Grading received ' + tf + ' instead of scene-linear ACEScg (missing IDT).');
+          warnings.push('Grading received ' + tf + ' instead of scene-linear ACEScg (likely missing IDT).');
         }
         outRgb = cdl(rgb, PIPELINE_GRADE.slope, PIPELINE_GRADE.offset, PIPELINE_GRADE.power, PIPELINE_GRADE.sat);
       } else {
@@ -697,17 +697,17 @@
       }
     } else if (stageId === 'rrt') {
       if (collectDiag) {
-        if (domain === 'display') warnings.push('Double tone mapping: RRT received already display-referred data.');
-        if (tf !== 'linear') warnings.push('RRT expects scene-linear light, received ' + tf + ' — blacks lift and roll-off misfires.');
-        if (gamut !== 'ap1') warnings.push('RRT expects AP1 primaries, received ' + gamut + ' — hue and saturation shift.');
+        if (domain === 'display') warnings.push('Double tone mapping: RRT received values that were already display-referred.');
+        if (tf !== 'linear') warnings.push('RRT expects straight scene-linear light, but received ' + tf + ' — lifted log shadows turn milky.');
+        if (gamut !== 'ap1') warnings.push('RRT expects ACES AP1 primaries, but received ' + gamut + ' — colors will shift.');
       }
       outRgb = safeRrtFit(rgb);
       outDomain = 'display';
       outTf = 'linear';
     } else if (stageId === 'odt') {
       if (collectDiag) {
-        if (domain !== 'display') warnings.push('ODT placed before RRT! Scene highlights above 1.0 clip hard without filmic roll-off.');
-        if (tf !== 'linear') warnings.push('ODT expects display-linear output from RRT, received ' + tf + ' — double curve.');
+        if (domain !== 'display') warnings.push('ODT placed before RRT! Scene highlights above 1.0 clip flat because the RRT S-curve has not rolled them off yet.');
+        if (tf !== 'linear') warnings.push('ODT expects display-linear numbers from the RRT, but received ' + tf + ' — double curve applied.');
       }
       var lin709 = gamut === 'ap1' ? mat3Apply(HILL_OUTPUT, rgb) : convertAny(rgb, gamut, 'rec709');
       var gm = gamutMapSRGBImage(lin709);
@@ -723,13 +723,13 @@
     } else if (stageId === 'display') {
       if (collectDiag) {
         if (domain !== 'display' && tf === 'logc3') {
-          warnings.push('Log straight to Display! Monitor interprets LogC3 codes as sRGB — flat, milky, washed-out image.');
+          warnings.push('Log sent straight to Monitor! The screen expects sRGB numbers, not LogC3 — image looks pale, gray, and washed out.');
         } else if (domain !== 'display') {
-          warnings.push('Monitor received raw ' + domain + ' (' + tf + ') data — missing RRT + ODT causes dark mids and clipped highlights.');
+          warnings.push('Monitor received raw ' + domain + ' (' + tf + ') numbers — skipping RRT and ODT makes midtones dark and clips bright highlights.');
         } else if (tf !== 'srgb') {
-          warnings.push('Missing ODT! Monitor received unencoded ' + tf + ' (' + gamut + ') from RRT — shadows crush dark and colors shift.');
+          warnings.push('Missing ODT! Monitor received raw linear ' + gamut + ' from RRT without sRGB encoding — shadows crush too dark and colors shift.');
         } else if (gamut !== 'rec709') {
-          warnings.push('Display gamut mismatch: expected Rec.709, received ' + gamut + '.');
+          warnings.push('Monitor gamut mismatch: expected Rec.709 / sRGB primaries, but received ' + gamut + '.');
         }
       }
       for (var di = 0; di < 3; di++) {

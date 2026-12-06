@@ -10,17 +10,31 @@
   var PH = 112;
 
   var HINT_CLUES = {
-    scene:   'Start with physical light from the scene (unbounded radiance before any camera).',
-    sensor:  'Capture photons on silicon: the Bayer sensor turns scene radiance into linear camera electrons (AWG3).',
-    log:     'Squeeze wide dynamic range into [0, 1] before 10-bit storage using LogC3.',
-    file:    'Store the log-encoded 10-bit code values and metadata in the camera file.',
-    idt:     'Decode LogC3 and transform AWG3 camera primaries back into linear ACES scene space.',
-    working: 'Enter ACEScg (AP1, scene-linear) — the physical math space for compositing and lighting.',
-    grade:   'Apply creative looks (CDL via ACEScct round-trip) while still in scene-referred space.',
-    rrt:     'Cross from scene-referred to display-referred with the RRT filmic tone curve.',
-    odt:     'Adapt the idealized RRT output to a specific display gamut and sRGB EOTF.',
-    display: 'End at the physical monitor receiving 8-bit sRGB code values and emitting light.'
+    scene:   'Start with Scene light: real-world light in front of the lens (no file limits or pixel caps yet).',
+    sensor:  'Next is the Sensor: microscopic light buckets behind a red/green/blue Bayer mosaic turn light into linear camera signals (AWG3).',
+    log:     'Add Log encode: bends bright highlights and dark shadows onto a log curve (LogC3) so 10-bit files keep smooth gradients.',
+    file:    'Next comes the File: saves the log-encoded 10-bit code numbers (0–1023) along with a metadata tag naming the camera space.',
+    idt:     'Place the IDT (Input Device Transform) right after the file: it undoes LogC3 and translates camera colors into ACES scene-linear.',
+    working: 'Enter ACEScg (the working space): wide-gamut AP1 primaries in linear light so VFX blurs, glows, and lighting behave physically.',
+    grade:   'Insert Comp / grade inside the working space: creative CDL color looks temporarily wrap into log ACEScct, then return to linear.',
+    rrt:     'Add RRT (Reference Rendering Transform): applies the filmic S-curve to squeeze unlimited HDR highlights smoothly down into 0–1 display range.',
+    odt:     'Next is ODT (Output Device Transform): fits that tone-mapped picture into a real screen’s gamut (Rec.709 / P3) and sRGB curve.',
+    display: 'Finish at Display: your physical monitor decodes the 8-bit sRGB numbers (0–255) and emits real light to your eyes.'
   };
+
+  function explainFormat(domain, tf, gamut) {
+    var domText = domain === 'scene' ? 'Scene-referred (physical light)'
+                : domain === 'storage' ? 'Storage (packed log file)'
+                : 'Display-referred (for screen)';
+    var tfText = tf === 'linear' ? 'Linear (proportional to light)'
+               : tf === 'logc3' ? 'LogC3 (camera log curve)'
+               : 'sRGB (monitor curve)';
+    var gamText = gamut === 'ap1' ? 'AP1 (ACEScg wide gamut)'
+                : gamut === 'awg3' ? 'AWG3 (ARRI camera gamut)'
+                : gamut === 'ap0' ? 'AP0 (ACES archival gamut)'
+                : 'Rec.709 (standard screen)';
+    return { domain: domText, tf: tfText, gamut: gamText };
+  }
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -66,13 +80,13 @@
         '<div class="demo panel pipeline-demo">',
         '  <div class="demo-head">',
         '    <div>',
-        '      <div class="label">Interactive · 3D &amp; Live Math</div>',
-        '      <h2>Follow a photon</h2>',
+        '      <div class="label">Interactive 3D Pipeline · Live Color Math</div>',
+        '      <h2>Follow light from set to screen</h2>',
         '    </div>',
         '    <div class="demo-controls">',
         '      <div class="segmented" id="pipe-modes" role="tablist" aria-label="Pipeline mode">',
         '        <button class="seg active" data-mode="explore" role="tab" aria-selected="true">Explore</button>',
-        '        <button class="seg" data-mode="reconstruct" role="tab" aria-selected="false">Reconstruct</button>',
+        '        <button class="seg" data-mode="reconstruct" role="tab" aria-selected="false">Rebuild</button>',
         '        <button class="seg" data-mode="debug" role="tab" aria-selected="false">Debug</button>',
         '      </div>',
         '      <div class="pipe-play-group">',
@@ -85,20 +99,20 @@
         '',
         '  <div class="pipe-toolbar">',
         '    <div class="pipe-toolbar-group">',
-        '      <span class="label">Probe</span>',
+        '      <span class="label">Test sample</span>',
         '      <div class="chips" id="pipe-probes"></div>',
         '    </div>',
         '    <div class="pipe-toolbar-group pipe-cam-group">',
-        '      <span class="label">Camera</span>',
+        '      <span class="label">View</span>',
         '      <div class="preset-row" id="pipe-presets">',
-        '        <button class="btn btn-small active" data-preset="full" type="button">Full Chain</button>',
-        '        <button class="btn btn-small" data-preset="scene" type="button">Scene → Working</button>',
-        '        <button class="btn btn-small" data-preset="display" type="button">Display Split</button>',
+        '        <button class="btn btn-small active" data-preset="full" type="button">Full Path</button>',
+        '        <button class="btn btn-small" data-preset="scene" type="button">Set → ACEScg</button>',
+        '        <button class="btn btn-small" data-preset="display" type="button">Output → Screen</button>',
         '      </div>',
-        '      <label class="switch" title="Fly camera smoothly to selected stage">',
+        '      <label class="switch" title="Smoothly fly the camera close to whichever stage you pick">',
         '        <input type="checkbox" id="pipe-follow" checked>',
         '        <span class="switch-track"></span>',
-        '        <span>Follow</span>',
+        '        <span>Auto-focus</span>',
         '      </label>',
         '    </div>',
         '  </div>',
@@ -107,11 +121,11 @@
         '    <div class="p3d-viewport" id="p3d-viewport"></div>',
         '    <div class="p3d-hud">',
         '      <div class="pipeline-legend p3d-legend">',
-        '        <span><i class="dot scene"></i> scene-referred</span>',
-        '        <span><i class="dot storage"></i> storage dip</span>',
-        '        <span><i class="dot display"></i> display-referred</span>',
+        '        <span><i class="dot scene"></i> Scene light (linear)</span>',
+        '        <span><i class="dot storage"></i> File storage (log)</span>',
+        '        <span><i class="dot display"></i> Screen output (sRGB)</span>',
         '      </div>',
-        '      <div class="p3d-orbit-hint">Drag to orbit · Scroll to zoom · Click a node</div>',
+        '      <div class="p3d-orbit-hint">Drag to rotate · Scroll to zoom · Click any 3D object</div>',
         '    </div>',
         '  </div>',
         '',
@@ -121,7 +135,7 @@
         '    <div class="pipe-debug-bar" id="pipe-debug-bar" hidden></div>',
         '    <div class="axes-status" id="pipe-status"></div>',
         '    <div class="pipe-dock-row">',
-        '      <span class="label" id="pipe-dock-label">Stage dock</span>',
+        '      <span class="label" id="pipe-dock-label">Stage blocks</span>',
         '      <div class="chips pipe-dock" id="pipe-dock"></div>',
         '      <div class="pipe-dock-actions">',
         '        <button class="btn btn-small" id="pipe-hint" type="button">Hint</button>',
@@ -133,17 +147,18 @@
         '  <div class="pipe-inspector">',
         '    <div class="stage-detail" id="pipe-detail"></div>',
         '    <div class="pipe-visuals panel" id="pipe-visuals">',
-        '      <div class="readout-title">Live color preview (CL.scenes + CL.color)</div>',
+        '      <div class="readout-title">Live color preview (simulated image &amp; numbers)</div>',
         '      <div class="pipe-plates">',
         '        <div class="pipe-plate-card">',
-        '          <div class="pipe-plate-head"><span id="plate-stage-title">At station</span><span class="badge" id="plate-stage-badge"></span></div>',
+        '          <div class="pipe-plate-head"><span id="plate-stage-title">Raw numbers here</span><span class="badge" id="plate-stage-badge"></span></div>',
         '          <div class="canvas-wrap"><canvas id="pipe-preview-stage"></canvas></div>',
         '        </div>',
         '        <div class="pipe-plate-card">',
-        '          <div class="pipe-plate-head"><span>Monitor output</span><span class="badge" id="plate-out-badge"></span></div>',
+        '          <div class="pipe-plate-head"><span>Final screen result</span><span class="badge" id="plate-out-badge"></span></div>',
         '          <div class="canvas-wrap"><canvas id="pipe-preview-out"></canvas></div>',
         '        </div>',
         '      </div>',
+        '      <p class="readout-note" id="pipe-plate-note"></p>',
         '      <div class="pipe-swatches" id="pipe-swatches"></div>',
         '      <div class="readout-grid" id="pipe-metrics"></div>',
         '    </div>',
@@ -174,6 +189,7 @@
       var stageTitleEl = view.querySelector('#plate-stage-title');
       var stageBadgeEl = view.querySelector('#plate-stage-badge');
       var outBadgeEl = view.querySelector('#plate-out-badge');
+      var plateNoteEl = view.querySelector('#pipe-plate-note');
       var stageCanvas = view.querySelector('#pipe-preview-stage');
       var outCanvas = view.querySelector('#pipe-preview-out');
       var swatchesEl = view.querySelector('#pipe-swatches');
@@ -257,13 +273,13 @@
           selectedSlot = 0;
           workbenchEl.hidden = false;
           debugBarEl.hidden = true;
-          dockLabelEl.textContent = 'Stage dock (click or drag into slots)';
+          dockLabelEl.textContent = 'Available stages (click or drag into dashed slots above)';
           resetBtn.textContent = 'Scramble';
         } else if (mode === 'debug') {
           loadDebugPreset(debugId);
           workbenchEl.hidden = false;
           debugBarEl.hidden = false;
-          dockLabelEl.textContent = 'Missing stages';
+          dockLabelEl.textContent = 'Missing stages (click or drag to fix)';
           resetBtn.textContent = 'Reset case';
         }
 
@@ -558,18 +574,18 @@
         }
         if (evalResult.healthy) {
           statusEl.className = 'axes-status ok';
-          statusEl.innerHTML = '<b>Pipeline valid (10 / 10)</b> · Photon travels cleanly from physical scene radiance to 8-bit sRGB display.';
+          statusEl.innerHTML = '<b>Pipeline complete (10 / 10)</b> · Every conversion lines up cleanly from real-world light to the sRGB screen.';
           return;
         }
         if (evalResult.warnings.length) {
           statusEl.className = 'axes-status warn';
-          statusEl.innerHTML = '<b>' + evalResult.warnings.length + ' signal issue' + (evalResult.warnings.length > 1 ? 's' : '') +
+          statusEl.innerHTML = '<b>' + evalResult.warnings.length + ' handoff problem' + (evalResult.warnings.length > 1 ? 's' : '') +
             '</b> · ' + esc(evalResult.warnings[0].message);
           return;
         }
         statusEl.className = 'axes-status';
         statusEl.innerHTML = '<b>' + activeCount + ' / 10 placed</b> · ' +
-          esc(pickedChipId ? ('Click any slot to place ' + stageMap[pickedChipId].name + '.') : 'Select a slot and click a stage chip (or drag & drop).');
+          esc(pickedChipId ? ('Click any slot above to place ' + stageMap[pickedChipId].name + '.') : 'Click a dashed slot above, then pick a stage chip (or drag & drop).');
       }
 
       function renderDetail() {
@@ -578,27 +594,27 @@
 
         if (!stageId) {
           var editHint = mode === 'explore' ? '' :
-            '<p>Click a chip from the dock below (or drag it here) to populate Slot ' + String(selectedSlot + 1).padStart(2, '0') + '.</p>';
+            '<p>Pick a stage block from the dock above (or drag it here) to fill Slot ' + String(selectedSlot + 1).padStart(2, '0') + '.</p>';
           detailEl.innerHTML = [
             '<div class="stage-detail-head">',
             '  <div class="stage-index">' + String(selectedSlot + 1).padStart(2, '0') + '</div>',
             '  <div class="stage-detail-title">',
-            '    <div class="stage-side">empty slot · bypass wire</div>',
-            '    <h3>Unwired station</h3>',
-            '    <div class="stage-values">Pass-through · incoming ' + esc(sr.inState.domain) + ' / ' + esc(sr.inState.tf) + ' / ' + esc(sr.inState.gamut) + '</div>',
+            '    <div class="stage-side">empty slot · skipped step</div>',
+            '    <h3>Empty slot (wire passes straight through)</h3>',
+            '    <div class="stage-values">Unconverted signal arriving: ' + esc(sr.inState.domain) + ' / ' + esc(sr.inState.tf) + ' / ' + esc(sr.inState.gamut) + '</div>',
             '  </div>',
             '</div>',
             editHint,
-            '<div class="why"><span>Signal on bypass wire</span>' +
-              'Skipping a stage leaves the color numbers untransformed across this gap — downstream nodes inherit the mismatch.' +
+            '<div class="why"><span>What happens when a step is missing</span>' +
+              'Pixel numbers pass across this empty gap unchanged, so the next stage reads them under the wrong color assumptions.' +
             '</div>'
           ].join('\n');
           return;
         }
 
         var s = stageMap[stageId];
-        var sideLabel = s.side === 'scene' ? 'scene-referred' :
-                        s.side === 'storage' ? 'storage / transport' : 'display-referred';
+        var sideLabel = s.side === 'scene' ? 'scene-referred (real light)' :
+                        s.side === 'storage' ? 'storage / file transport' : 'display-referred (screen)';
 
         var editControls = '';
         if (mode !== 'explore') {
@@ -611,13 +627,14 @@
           ].join('');
         }
 
+        var inExp = explainFormat(sr.inState.domain, sr.inState.tf, sr.inState.gamut);
         var diagHtml = '';
         if (sr.warnings && sr.warnings.length) {
-          diagHtml = '<div class="pipe-diag warn"><span class="badge warn">Mismatch</span> ' +
+          diagHtml = '<div class="pipe-diag warn"><span class="badge warn">Handoff mismatch</span> ' +
             esc(sr.warnings.join(' ')) + '</div>';
         } else {
-          diagHtml = '<div class="pipe-diag ok"><span class="badge ok">Contract OK</span> Receives ' +
-            esc(sr.inState.domain + ' · ' + sr.inState.tf + ' · ' + sr.inState.gamut) + '</div>';
+          diagHtml = '<div class="pipe-diag ok"><span class="badge ok">Handoff valid</span> Receives ' +
+            esc(inExp.domain + ' · ' + inExp.tf + ' · ' + inExp.gamut) + '</div>';
         }
 
         detailEl.innerHTML = [
@@ -663,12 +680,12 @@
         var sr = evalResult.slots[selectedSlot];
         var stageId = slots[selectedSlot];
         var stageName = stageId ? stageMap[stageId].name : ('Slot ' + String(selectedSlot + 1).padStart(2, '0'));
-        stageTitleEl.textContent = 'At ' + stageName;
+        stageTitleEl.textContent = 'Raw numbers at ' + stageName;
         stageBadgeEl.className = 'badge' + (sr.outState.tf === 'srgb' && sr.outState.domain === 'display' ? ' ok' : ' warn');
         stageBadgeEl.textContent = sr.outState.tf + ' · ' + sr.outState.gamut;
 
         outBadgeEl.className = 'badge ' + (evalResult.healthy ? 'ok' : 'warn');
-        outBadgeEl.textContent = evalResult.healthy ? 'sRGB OK' : (evalResult.warnings.length ? 'Signal broken' : 'Incomplete');
+        outBadgeEl.textContent = evalResult.healthy ? 'sRGB OK' : (evalResult.warnings.length ? 'Broken chain' : 'Incomplete');
 
         var slotsSig = slots.map(function (id) { return id || '_'; }).join(',');
         var stageSig = slotsSig + '@' + selectedSlot;
@@ -682,44 +699,54 @@
           scene3d.setMonitorCanvas(outCanvas);
         }
 
-        // Probe swatches
+        // Probe swatches + clear explanation of raw preview vs final screen
         var probe = currentProbe();
         var stagePeak = Math.max(sr.outState.rgb[0], sr.outState.rgb[1], sr.outState.rgb[2]);
         var outPeak = Math.max(evalResult.final.rgb[0], evalResult.final.rgb[1], evalResult.final.rgb[2]);
+
+        var plateHelp = sr.outState.tf === 'linear' && sr.outState.domain === 'scene'
+          ? 'Left shows raw linear numbers sent directly to an sRGB monitor without tone mapping—that is why shadows look dark and the bright window clips white. Right shows the final result at the end of your chain.'
+          : sr.outState.tf === 'logc3'
+            ? 'Left shows raw LogC3 storage codes sent straight to screen without decoding or tone mapping—notice the pale, washed-out gray look. Right shows the final output at the end of your chain.'
+            : 'Left shows the image leaving this stage; right shows the final picture arriving at the studio monitor.';
+        plateNoteEl.textContent = probe.desc + '. ' + plateHelp;
+
         swatchesEl.innerHTML = [
           '<div class="pipe-swatch-item">',
           '  <span class="pipe-swatch-box" style="background:' + swatchCss(sr.outState.rgb) + '"></span>',
-          '  <div><div class="label">' + esc(probe.label) + ' @ station</div><code>' + esc(fmtRgb(sr.outState.rgb)) + '</code>' +
+          '  <div><div class="label">' + esc(probe.label) + ' leaving here</div><code>' + esc(fmtRgb(sr.outState.rgb)) + '</code>' +
             (stagePeak > 1.001 ? ' <span class="badge warn">HDR &gt; 1.0</span>' : '') + '</div>',
           '</div>',
           '<div class="pipe-swatch-item">',
           '  <span class="pipe-swatch-box" style="background:' + swatchCss(evalResult.final.rgb) + '"></span>',
-          '  <div><div class="label">At monitor output</div><code>' + esc(fmtRgb(evalResult.final.rgb)) + '</code>' +
+          '  <div><div class="label">Final monitor pixel</div><code>' + esc(fmtRgb(evalResult.final.rgb)) + '</code>' +
             (outPeak > 1.001 ? ' <span class="badge warn">Clipped</span>' : '') + '</div>',
           '</div>'
         ].join('');
 
         // Telemetry metrics (using lab.css .readout-grid / .metric)
-        var extraLabel = '10-bit / 8-bit';
+        var extraLabel = 'Code / brightness';
         var extraVal = '—';
         if (sr.outState.domain === 'storage') {
-          extraLabel = '10-bit code (0–1023)';
+          extraLabel = '10-bit integer file (0–1023)';
           extraVal = sr.outState.rgb.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 1023); }).join(' · ');
         } else if (stageId === 'display' || sr.outState.tf === 'srgb') {
-          extraLabel = '8-bit · emitted cd/m²';
+          extraLabel = '8-bit screen · light emitted';
           var codes = sr.outState.rgb.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); }).join(' · ');
-          var nits = evalResult.final.emittedNits[1].toFixed(1) + ' nits (G)';
+          var nits = evalResult.final.emittedNits[1].toFixed(1) + ' nits';
           extraVal = codes + ' (' + nits + ')';
         } else {
-          extraLabel = 'Dynamic peak';
-          extraVal = (stagePeak > 0 ? Math.log2(stagePeak / 0.18).toFixed(1) + ' EV vs 18%' : '−∞ EV');
+          extraLabel = 'Brightness vs. 18% gray';
+          extraVal = (stagePeak > 0 ? (Math.log2(stagePeak / 0.18) >= 0 ? '+' : '') + Math.log2(stagePeak / 0.18).toFixed(1) + ' stops' : '−∞ stops');
         }
 
+        var outMeta = explainFormat(sr.outState.domain, sr.outState.tf, sr.outState.gamut);
         metricsEl.innerHTML = [
-          '<div class="metric"><span>Incoming</span><b>' + esc(sr.inState.domain + ' · ' + sr.inState.tf + ' · ' + sr.inState.gamut) + '</b></div>',
-          '<div class="metric"><span>Outgoing</span><b>' + esc(sr.outState.domain + ' · ' + sr.outState.tf + ' · ' + sr.outState.gamut) + '</b></div>',
-          '<div class="metric"><span>Station RGB</span><b>' + esc(fmtRgb(sr.outState.rgb)) + '</b></div>',
-          '<div class="metric"><span>' + esc(extraLabel) + '</span><b>' + esc(extraVal) + '</b></div>'
+          '<div class="metric"><span>Arriving here</span><b>' + esc(sr.inState.domain + ' · ' + sr.inState.tf + ' · ' + sr.inState.gamut) + '</b></div>',
+          '<div class="metric"><span>Leaving here</span><b>' + esc(sr.outState.domain + ' · ' + sr.outState.tf + ' · ' + sr.outState.gamut) + '</b></div>',
+          '<div class="metric"><span>RGB values out</span><b>' + esc(fmtRgb(sr.outState.rgb)) + '</b></div>',
+          '<div class="metric"><span>' + esc(extraLabel) + '</span><b>' + esc(extraVal) + '</b></div>',
+          '<div class="metric wide"><span>What this output format means</span><b>' + esc(outMeta.domain + ' · ' + outMeta.tf + ' · ' + outMeta.gamut) + '</b></div>'
         ].join('');
       }
 

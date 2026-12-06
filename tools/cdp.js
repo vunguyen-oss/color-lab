@@ -112,9 +112,14 @@ class CDP {
     height = +(process.argv[5] || 1000);
   }
 
+  // CL_WEBGL=1 enables SwiftShader so WebGL pages (the 3D diorama) render headlessly.
+  const gpuFlags = process.env.CL_WEBGL
+    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+    : ['--disable-gpu'];
+
   const edge = spawn(EDGE, [
     '--headless=new',
-    '--disable-gpu',
+    ...gpuFlags,
     '--no-first-run',
     '--allow-file-access-from-files',
     `--remote-debugging-port=${PORT}`,
@@ -134,7 +139,7 @@ class CDP {
       width, height, deviceScaleFactor: 1, mobile: width < 700
     });
     await cdp.send('Page.navigate', { url });
-    await sleep(2800);
+    await sleep(process.env.CL_WEBGL ? 5200 : 2800);
 
     if (cmd === 'inspect') {
       const result = await cdp.eval(`(() => {
@@ -172,8 +177,18 @@ class CDP {
             return 'clicked';
           })()`);
           console.log('click:', sel, clicked);
-          await sleep(700);
+          await sleep(process.env.CL_WEBGL ? 4200 : 700);
         }
+      }
+      if (process.env.CL_SHOT_SCROLL) {
+        const scrolled = await cdp.eval(`(() => {
+          const el = document.querySelector(${JSON.stringify(process.env.CL_SHOT_SCROLL)});
+          if (!el) return 'not found';
+          el.scrollIntoView({ block: 'start' });
+          return 'scrolled';
+        })()`);
+        console.log('scroll:', process.env.CL_SHOT_SCROLL, scrolled);
+        await sleep(600);
       }
       const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));

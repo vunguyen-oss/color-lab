@@ -56,13 +56,13 @@
       var demo = [
         '<div class="demo panel light-demo">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive</div><h2>Build a spectrum, then fake it</h2></div>',
+        '    <div><div class="label">Interactive · Spectrum Mixer</div><h2>Build a light spectrum, then match it</h2></div>',
         '    <div class="demo-controls"><button class="btn" id="spd-reset">Reset</button><button class="btn btn-accent" id="spd-metamer">Solve metamer</button></div>',
         '  </div>',
         '  <div class="spd-layout">',
         '    <div class="spd-main">',
         '      <div class="canvas-wrap"><canvas id="spd-plot"></canvas></div>',
-        '      <div class="spd-hint">Drag the three handles. The bright curve is the sum; the dashed curve is a metamer of the same color.</div>',
+        '      <div class="spd-hint">Drag the three peak handles left/right (wavelength in nm) or up/down (brightness). The white curve is the combined Spectral Power Distribution (SPD); click "Solve metamer" to generate a completely different spiky spectrum that looks identical to human eyes.</div>',
         '    </div>',
         '    <div class="spd-side">',
         '      <div class="swatch-card">',
@@ -78,7 +78,7 @@
         '      <div class="preset-row" id="spd-presets"></div>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">The eye integrates the spectrum through three cone responses. Two different spectra can produce the same XYZ — that is metamerism.</div>',
+        '  <div class="demo-note">Human eyes blend every light spectrum through only three cone receptors (standardized as CIE XYZ). Because 81 wavelengths collapse into 3 numbers, completely different spectrums can look identical—that is called metamerism.</div>',
         '</div>'
       ].join('\n');
 

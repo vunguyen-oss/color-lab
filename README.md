@@ -14,9 +14,10 @@ It uses classic `<script>` tags on purpose so `file://` works in Edge, Chrome an
 |---|---|
 | Modules | **The Pipeline**, **Light & Color**, **Human Vision & CIE**, **Transfer Functions**, **Spaces & Gamuts**, **The Two Axes**, **Color Management**, **Tone Mapping**, **Grading & Look**, **Sensors**, **Compression**, **Recap** |
 | Math core | 7 transfer functions, RGB↔XYZ matrices, Bradford adaptation, Hill RRT+ODT fit, AgX, five tone operators, ASC CDL, ARRI Wide Gamut 3, CIE 1931 spectral integration, metamer solving, hue-preserving gamut mapping, Bayer/demosaic, ISO/DR model, YCbCr subsampling, 8×8 DCT |
-| Quality gate | **96 / 96 assertions pass** (`#/selftest` or `node tools/verify.js`) |
+| Quality gate | **105 math assertions** (`node tools/verify.js`) + **38 content checks** in `#/selftest` |
 | Recap | **33 questions** (3 per layer), instant explanations, per-module results, best score saved |
 | Dashboard | module completion + quiz best/last + per-module quiz accuracy, all in `#/recap` |
+| Depth | **37 optional "Go deeper" cards** across the 11 teaching modules: math, failure modes and on-set practice, 8 canvas figures, per-card self-checks |
 
 The sidebar and progress tracker now light up all twelve modules.
 
@@ -37,6 +38,9 @@ color-lab/
   js/compression.js         quantise/dither, YCbCr, chroma subsampling, DCT
   js/plot.js                tiny canvas plotting helper
   js/app.js                 router, sidebar, progress, shared lesson UI
+  js/deep.js                "Go deeper" cards: renderer, open-state, canvas figures
+  js/pipeline3d.js          Module 0 3D pipeline diorama (one literal model per stage)
+  js/vendor/three.bundle.js vendored three.js for the diorama (offline, no CDN)
   js/widgets/pipeline.js    Module 0 interactive
   js/widgets/transfer.js    Module 3 lab: curves, probe, ramps, HDR tab
   js/widgets/light.js       Module 1 SPD mixer + metamer
@@ -49,7 +53,7 @@ color-lab/
   js/widgets/sensor.js      Module 9 Bayer lab + ISO/DR lab
   js/widgets/compress.js    Module 10 bit depth, chroma, DCT, codecs
   js/widgets/recap.js       Module 11 quiz + progress dashboard
-  js/widgets/selftest.js    the 96-assertion quality gate
+  js/widgets/selftest.js    the quality gate (105 math + 38 content assertions)
   data/lessons.js           course map + lesson copy
   tools/verify.js           headless math verification (Node)
   tools/cdp.js              optional Edge/CDP QA helper
@@ -82,7 +86,7 @@ color-lab/
 node tools/verify.js
 ```
 
-Exit code 0 means all 96 assertions pass; exit code 1 prints the failures.
+Exit code 0 means all 105 assertions pass; exit code 1 prints the failures.
 The same suite is rendered in the app at `#/selftest`.
 
 The recap quiz is separate from the math gate: 33 questions, 3 per content layer,
@@ -189,7 +193,8 @@ It expects Edge at the default Windows path.
 
 ## Final audit
 
-- **96 / 96** math assertions pass.
+- **105 / 105** math assertions pass in Node, plus **38 content assertions** in the
+  in-app gate (37 deep-dive cards across 11 modules, figure ids, checks and copy).
 - **33 / 33** quiz questions render and score; best/last persist; the dashboard
   reflects module completion and per-module quiz accuracy.
 - All 13 routes (12 modules plus `selftest`) load with zero console errors.

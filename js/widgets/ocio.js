@@ -10,23 +10,23 @@
 
   var SOURCES = {
     logc3: {
-      label: 'ARRI LogC3 (EI800)', short: 'LogC3', gamut: 'AWG3',
+      label: 'ARRI LogC3 · AWG3', short: 'LogC3', gamut: 'AWG3',
       decode: function (code) {
         return C.awg3.toAp1(code.map(function (v) { return C.tf.logc3.decode(v); }));
       }
     },
     srgb: {
-      label: 'sRGB', short: 'sRGB', gamut: 'Rec.709',
+      label: 'sRGB · display 709', short: 'sRGB', gamut: 'Rec.709',
       decode: function (code) {
         return C.convert(code.map(function (v) { return C.srgb.decode(v); }), 'rec709', 'ap1');
       }
     },
     acescg: {
-      label: 'ACEScg', short: 'ACEScg', gamut: 'AP1',
+      label: 'ACEScg · AP1 linear', short: 'ACEScg', gamut: 'AP1',
       decode: function (code) { return code.slice(); }
     },
     ap0: {
-      label: 'ACES2065-1', short: 'AP0', gamut: 'AP0',
+      label: 'ACES2065-1 · AP0 linear', short: 'AP0', gamut: 'AP0',
       decode: function (code) { return C.convert(code, 'ap0', 'ap1'); }
     },
     lin709: {
@@ -39,23 +39,23 @@
     studio: {
       label: 'ACES Studio v2.2.0',
       sources: ['logc3', 'srgb', 'acescg', 'ap0', 'lin709'],
-      note: 'Camera-log inputs available.'
+      note: 'Includes camera-log IDT (Input Device Transform) profiles.'
     },
     cg: {
       label: 'ACES CG v2.1.0',
       sources: ['srgb', 'acescg', 'ap0', 'lin709'],
-      note: 'No camera-log inputs — built for CG renders.'
+      note: 'Built for 3D renders only — lacks camera-log IDTs.'
     }
   };
 
   var WORKING = {
-    ap1: { label: 'ACEScg (AP1)' },
-    ap0: { label: 'ACES2065-1 (AP0)' }
+    ap1: { label: 'ACEScg (AP1 working gamut)' },
+    ap0: { label: 'ACES2065-1 (AP0 archive gamut)' }
   };
 
   var VIEWS = {
-    aces: { label: 'ACES 1.0 SDR-video' },
-    raw: { label: 'Raw (no view)' }
+    aces: { label: 'ACES 1.0 SDR-video (RRT+ODT)' },
+    raw: { label: 'Raw (no view transform)' }
   };
 
   function esc(s) {
@@ -91,7 +91,7 @@
       var demo = [
         '<div class="demo panel ocio-demo">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive</div><h2>The Read node is a promise</h2></div>',
+        '    <div><div class="label">Interactive · OCIO (OpenColorIO)</div><h2>The Read node tag is a promise to the pipeline</h2></div>',
         '    <div class="demo-controls"><button class="btn" id="ocio-reset">Reset</button></div>',
         '  </div>',
         '  <div class="ocio-controls">',
@@ -99,9 +99,9 @@
         '      <button class="seg active" data-config="studio">Studio</button>',
         '      <button class="seg" data-config="cg">CG</button>',
         '    </div>',
-        '    <label class="select-label">Read tag<select id="ocio-source"></select></label>',
-        '    <label class="select-label">Working<select id="ocio-working"><option value="ap1">ACEScg (AP1)</option><option value="ap0">ACES2065-1 (AP0)</option></select></label>',
-        '    <label class="select-label">View<select id="ocio-view"><option value="aces">ACES 1.0 SDR-video</option><option value="raw">Raw (no view)</option></select></label>',
+        '    <label class="select-label">Input tag (IDT)<select id="ocio-source"></select></label>',
+        '    <label class="select-label">Working space<select id="ocio-working"><option value="ap1">ACEScg (AP1)</option><option value="ap0">ACES2065-1 (AP0)</option></select></label>',
+        '    <label class="select-label">View transform<select id="ocio-view"><option value="aces">ACES 1.0 SDR-video</option><option value="raw">Raw (no view)</option></select></label>',
         '  </div>',
         '  <div class="ocio-banner" id="ocio-banner"></div>',
         '  <div class="ocio-layout">',
@@ -110,14 +110,14 @@
         '      <div class="ocio-chain" id="ocio-chain"></div>',
         '    </div>',
         '    <div class="ocio-side">',
-        '      <div class="panel-subtitle">File truth</div>',
-        '      <div class="file-truth"><span class="badge warn">LogC3 / AWG3</span><p>ARRI LogC3 (EI800), Wide Gamut 3. The file does not carry its own meaning; the tag does.</p></div>',
-        '      <div class="panel-subtitle">Reference · correct chain</div>',
+        '      <div class="panel-subtitle">What the camera file actually is</div>',
+        '      <div class="file-truth"><span class="badge warn">LogC3 / AWG3</span><p>Shot in <b>ARRI LogC3</b> (camera log curve at EI 800) with <b>AWG3</b> (ARRI Wide Gamut 3) primaries. Raw media rarely enforces its own color space—the Read node’s <b>Input tag</b> tells OpenColorIO which IDT (Input Device Transform) to apply.</p></div>',
+        '      <div class="panel-subtitle">Reference · correctly tagged chain</div>',
         '      <div class="canvas-wrap"><canvas id="ocio-ref"></canvas></div>',
         '      <div class="config-list" id="ocio-config-list"></div>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">The working space is where the math happens; switching AP1 ↔ AP0 re-expresses the same scene and should not change the image. The view is the look; Raw removes it and lets the highlights clip.</div>',
+        '  <div class="demo-note">The <b>Working space</b> is where compositing and lighting math run: switching between <b>ACEScg (AP1)</b> and <b>ACES2065-1 (AP0)</b> converts the coordinates identically, so the finished picture should look unchanged. The <b>View transform</b> (RRT + ODT) turns scene values into monitor pixels; choosing <b>Raw</b> skips tone mapping so bright scene values clip to flat white.</div>',
         '</div>'
       ].join('\n');
 
@@ -201,15 +201,15 @@
         var hasLog = CONFIGS[configId].sources.indexOf('logc3') >= 0;
         if (isCorrect()) {
           banner.className = 'ocio-banner ok';
-          banner.innerHTML = '<b>Tag matches the file.</b> Studio has the ARRI LogC3 input and the Read node is using it.';
+          banner.innerHTML = '<b>Input tag matches the file.</b> The Studio OCIO config includes the ARRI LogC3 IDT (Input Device Transform), and the Read node is inverting it accurately into linear working space.';
         } else if (!hasLog) {
           banner.className = 'ocio-banner warn';
-          banner.innerHTML = '<b>This config has no ARRI LogC3 input.</b> The LogC3 file is being read as ' +
-            esc(SOURCES[sourceId].label) + '. Switch back to the Studio config and the LogC3 tag will be restored.';
+          banner.innerHTML = '<b>This OCIO config has no ARRI LogC3 IDT.</b> The CG-only config stripped camera-log inputs, so the LogC3 footage is being misread as ' +
+            esc(SOURCES[sourceId].label) + '. Switch back to the Studio config to restore the correct ARRI LogC3 tag.';
         } else {
           banner.className = 'ocio-banner warn';
-          banner.innerHTML = '<b>Tag mismatch.</b> The file is LogC3 / AWG3, but the Read node says ' +
-            esc(SOURCES[sourceId].label) + '. That is a wrong promise, not a different look.';
+          banner.innerHTML = '<b>Input tag mismatch.</b> The camera file is actually ARRI LogC3 / AWG3, but the Read node tells OCIO it is ' +
+            esc(SOURCES[sourceId].label) + '. Applying the wrong IDT produces broken contrast and shifted color—not a creative look.';
         }
       }
 

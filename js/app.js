@@ -48,14 +48,14 @@
         '    <p class="lede">' + esc(content.lede) + '</p>',
         '  </header>',
         '  <div class="callout">',
-        '    <div class="callout-label">In one sentence</div>',
+        '    <div class="callout-label">Core takeaway (plain English)</div>',
         '    <p>' + esc(content.oneSentence) + '</p>',
         '  </div>',
         demoHTML,
         '  <section class="extras">',
         CL.ui.tryThis(content.tryThis),
         CL.ui.quiz(content.quiz),
-        CL.ui.deeper(content.deeper),
+        CL.ui.deeper(content, mod.id),
         '  </section>',
         '  <div class="module-foot">',
         '    <button class="btn btn-complete" data-complete="' + mod.id + '">Mark complete</button>',
@@ -69,7 +69,7 @@
       if (!items || !items.length) return '';
       return [
         '<section class="block try-block">',
-        '  <div class="block-head"><span class="block-num">01</span><h2>Try this</h2></div>',
+        '  <div class="block-head"><span class="block-num">01</span><h2>Experiment & observe</h2></div>',
         '  <ol class="try-list">',
         items.map(function (t) { return '    <li>' + t + '</li>'; }).join('\n'),
         '  </ol>',
@@ -81,7 +81,7 @@
       if (!items || !items.length) return '';
       return [
         '<section class="block quiz-block">',
-        '  <div class="block-head"><span class="block-num">02</span><h2>Check yourself</h2></div>',
+        '  <div class="block-head"><span class="block-num">02</span><h2>Quick self-check</h2></div>',
         '  <div class="quiz-grid">',
         items.map(function (q, i) {
           return '    <details class="quiz-card"><summary><span class="q-num">Q' + (i + 1) + '</span>' +
@@ -92,13 +92,14 @@
       ].join('\n');
     },
 
-    deeper: function (text) {
-      if (!text) return '';
+    deeper: function (content, modId) {
+      if (!content) return '';
+      if (CL.deep && CL.deep.render) return CL.deep.render(content, modId);
+      if (!content.deeper) return '';
       return [
         '<section class="block deeper-block">',
-        '  <div class="block-head"><span class="block-num">03</span><h2>Go deeper</h2></div>',
-        '  <p>' + esc(text) + '</p>',
-        '  <p class="path">E:\\3_Resources\\ampcore\\color_science_tonemapping.md</p>',
+        '  <div class="block-head"><span class="block-num">03</span><h2>Go deeper (technical terms &amp; math)</h2></div>',
+        '  <p>' + esc(content.deeper) + '</p>',
         '</section>'
       ].join('\n');
     }
@@ -230,6 +231,7 @@
     if (mod.status === 'ready' && CL.widgets[mod.id]) {
       CL.app.cleanup = CL.widgets[mod.id].mount(view, mod);
       bindComplete(mod);
+      if (CL.deep) CL.deep.paint(view);
     } else {
       view.innerHTML = placeholder(mod);
     }

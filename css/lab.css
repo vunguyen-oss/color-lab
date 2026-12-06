@@ -612,9 +612,11 @@ code {
 }
 
 .p3d-label .p3d-num { color: var(--text); font-size: 8.5px; font-weight: 600; }
-.p3d-label .p3d-name,
+.p3d-label .p3d-name { display: inline; font-weight: 600; color: var(--text); }
 .p3d-label .p3d-meta { display: none; }
 .p3d-label .p3d-meta { color: var(--faint); font-size: 8px; }
+/* Empty slots keep their long "Empty slot" text for the active/hovered chip only. */
+.p3d-label.is-empty .p3d-name { display: none; }
 
 .p3d-label.side-scene { border-color: rgba(87, 217, 163, 0.42); }
 .p3d-label.side-storage { border-color: rgba(255, 180, 84, 0.45); }
@@ -646,6 +648,11 @@ code {
   box-shadow: 0 0 0 1px rgba(76, 194, 255, 0.25), 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 .p3d-label.is-hint { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(255, 180, 84, 0.3); }
+
+/* Narrow viewports: numbers only, so the 10 chips never collide. */
+@media (max-width: 1000px) {
+  .p3d-label:not(.is-active):not(.is-hovered):not(.is-hint) .p3d-name { display: none; }
+}
 
 .p3d-branch-label {
   position: absolute;
@@ -1227,8 +1234,91 @@ input[type="range"]::-moz-range-thumb {
 .q-num { font-family: var(--mono); font-size: 9px; color: var(--accent); padding-top: 2px; }
 .quiz-card p { margin: 8px 0 0 22px; font-size: 12.5px; color: var(--muted); }
 
-.deeper-block p { color: var(--muted); font-size: 13.5px; margin: 0 0 6px; }
-.path { font-family: var(--mono); font-size: 10px; color: var(--faint); word-break: break-all; }
+.deeper-block .deep-count {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 2px 8px;
+}
+.deep-intro { color: var(--muted); font-size: 13px; margin: -2px 0 14px; }
+
+.deep-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(10, 16, 22, 0.55);
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.deep-card summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.deep-card summary::-webkit-details-marker { display: none; }
+.deep-card summary:hover { background: rgba(76, 194, 255, 0.045); }
+.deep-card[open] summary { background: rgba(76, 194, 255, 0.035); }
+
+.deep-tag {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--faint);
+}
+.tag-math { color: var(--accent); border-color: rgba(76, 194, 255, 0.35); background: rgba(76, 194, 255, 0.08); }
+.tag-fail { color: #ff8e8e; border-color: rgba(255, 107, 107, 0.35); background: rgba(255, 107, 107, 0.08); }
+.tag-set { color: var(--amber); border-color: rgba(255, 180, 84, 0.35); background: rgba(255, 180, 84, 0.08); }
+
+.deep-title { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.deep-mark { position: relative; flex: none; width: 10px; height: 10px; }
+.deep-mark::before,
+.deep-mark::after { content: ""; position: absolute; background: var(--faint); }
+.deep-mark::before { left: 0; top: 4.5px; width: 10px; height: 1px; }
+.deep-mark::after { left: 4.5px; top: 0; width: 1px; height: 10px; transition: transform 0.15s; }
+.deep-card[open] .deep-mark::after { transform: scaleY(0); }
+
+.deep-body { padding: 2px 16px 16px; border-top: 1px solid var(--line-soft); }
+.deep-body p { color: var(--muted); font-size: 13px; line-height: 1.65; margin: 12px 0 0; }
+.deep-list { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+.deep-list li { margin: 5px 0; }
+.deep-list li::marker { color: var(--faint); }
+
+.deep-fig { margin: 14px 0 0; }
+.deep-fig canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  background: #0b1118;
+}
+.deep-fig figcaption { margin-top: 6px; font-family: var(--mono); font-size: 10px; color: var(--faint); }
+
+/* Figures carry their labels in the canvas, so on narrow screens they pan
+   instead of shrinking to unreadable type. */
+@media (max-width: 760px) {
+  .deep-fig { overflow-x: auto; }
+  .deep-fig canvas { min-width: 780px; }
+}
+
+.deep-check { margin-top: 14px; border-top: 1px dashed var(--line-soft); padding-top: 10px; }
+.deep-check summary { font-family: var(--mono); font-size: 10.5px; color: var(--accent); cursor: pointer; list-style: none; }
+.deep-check summary::-webkit-details-marker { display: none; }
+.deep-check summary::before { content: "+ "; }
+.deep-check[open] summary::before { content: "− "; }
+.deep-check p { margin: 8px 0 0; }
+.deep-q { color: var(--text); font-size: 12.5px; }
+.deep-a { color: var(--muted); font-size: 12.5px; }
 
 .module-foot {
   display: flex;

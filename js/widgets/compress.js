@@ -91,28 +91,28 @@
       codec: 'H.264 / H.265',
       chroma: '4:2:0',
       bits: '8–10 bit',
-      note: 'Small and everywhere. Great for viewing, bad for another round of grading or keying.'
+      note: 'Heavily compressed using inter-frame prediction and 4:2:0 color subsampling—tiny file size for streaming and viewing, but fragile if pushed in grading or green-screen keying.'
     },
     intermediate: {
       job: 'Editorial intermediate',
       codec: 'ProRes 422 HQ / DNxHR HQX',
       chroma: '4:2:2',
       bits: '10 bit',
-      note: 'Fast to decode, modest size, enough headroom for cuts and a mild grade.'
+      note: 'Intra-frame compression (every frame stands alone for fast scrubbing) with 10-bit depth and 4:2:2 chroma—built for editing cuts and moderate grading.'
     },
     vfx: {
       job: 'VFX / compositing plate',
       codec: 'ProRes 4444 XQ / EXR',
       chroma: '4:4:4',
       bits: '12–16 bit',
-      note: 'Keeps the color detail and the highlight headroom a key or a glow needs.'
+      note: 'Preserves full 4:4:4 chroma resolution (no smeared edges) plus high 12–16 bit precision or floating-point EXR highlight headroom for keying and glow.'
     },
     archive: {
       job: 'Archive / master',
       codec: 'EXR (ZIP/PIZ) / FFV1',
       chroma: '4:4:4',
       bits: '16–32 bit',
-      note: 'Lossless or near-lossless. The cost is storage and decode time, not image quality.'
+      note: 'Mathematically lossless or float-precision master frames retaining every recorded value. The trade-off is larger disk footprint and heavier read bandwidth, not lost fidelity.'
     }
   };
 
@@ -122,16 +122,16 @@
 
       var demo = [
         '<div class="demo panel comp-bit">',
-        '  <div class="demo-head"><div><div class="label">Interactive · Bit depth</div><h2>Bit depth is a budget</h2></div><button class="btn" id="bit-reset">Reset</button></div>',
+        '  <div class="demo-head"><div><div class="label">Interactive · Bit depth</div><h2>Bit depth sets how many brightness steps a gradient gets</h2></div><button class="btn" id="bit-reset">Reset</button></div>',
         '  <div class="comp-controls">',
-        '    <label class="slider-label">Bits <input type="range" id="bit-bits" min="4" max="12" step="1" value="8"><span id="bit-bits-val">8</span></label>',
-        '    <label class="switch"><input type="checkbox" id="bit-dither"><span class="switch-track"></span><span>Dither</span></label>',
+        '    <label class="slider-label">Bits per channel <input type="range" id="bit-bits" min="4" max="12" step="1" value="8"><span id="bit-bits-val">8</span></label>',
+        '    <label class="switch"><input type="checkbox" id="bit-dither"><span class="switch-track"></span><span>Dither (add noise)</span></label>',
         '  </div>',
         '  <div class="canvas-wrap"><canvas id="bit-canvas"></canvas></div>',
         '  <div class="comp-note" id="bit-note"></div>',
         '</div>',
         '<div class="demo panel comp-chroma">',
-        '  <div class="demo-head"><div><div class="label">Interactive · Chroma</div><h2>Chroma is cheaper than luma</h2></div>',
+        '  <div class="demo-head"><div><div class="label">Interactive · Chroma subsampling</div><h2>Shrinking color resolution while keeping brightness sharp</h2></div>',
         '    <div class="segmented" id="chr-mode">',
         '      <button class="seg active" data-mode="444">4:4:4</button>',
         '      <button class="seg" data-mode="422">4:2:2</button>',
@@ -140,32 +140,32 @@
         '  </div>',
         '  <div class="comp-controls">',
         '    <label class="slider-label">Zoom <input type="range" id="chr-zoom" min="1" max="3" step="1" value="1"><span id="chr-zoom-val">1×</span></label>',
-        '    <label class="switch"><input type="checkbox" id="chr-luma"><span class="switch-track"></span><span>Luma only</span></label>',
+        '    <label class="switch"><input type="checkbox" id="chr-luma"><span class="switch-track"></span><span>Luma (Y) brightness only</span></label>',
         '  </div>',
         '  <div class="canvas-wrap"><canvas id="chr-canvas"></canvas></div>',
         '  <div class="comp-note" id="chr-note"></div>',
         '</div>',
         '<div class="demo panel comp-dct">',
-        '  <div class="demo-head"><div><div class="label">Interactive · DCT</div><h2>One 8×8 block, 64 numbers</h2></div>',
-        '    <label class="select-label">Block <select id="dct-block"><option value="edge">Diagonal edge</option><option value="checker">Checkerboard</option></select></label>',
+        '  <div class="demo-head"><div><div class="label">Interactive · DCT (Discrete Cosine Transform)</div><h2>Converting an 8×8 pixel block into 64 wave frequencies</h2></div>',
+        '    <label class="select-label">Pattern <select id="dct-block"><option value="edge">Diagonal edge</option><option value="checker">Checkerboard</option></select></label>',
         '  </div>',
         '  <div class="comp-controls">',
         '    <label class="slider-label">Quality <input type="range" id="dct-quality" min="5" max="100" step="1" value="30"><span id="dct-quality-val">30</span></label>',
         '    <span class="dct-keep" id="dct-keep"></span>',
         '  </div>',
         '  <div class="dct-grid">',
-        '    <div class="dct-panel"><div class="panel-subtitle">Original</div><canvas id="dct-original"></canvas></div>',
-        '    <div class="dct-panel"><div class="panel-subtitle">Reconstructed</div><canvas id="dct-recon"></canvas></div>',
-        '    <div class="dct-panel"><div class="panel-subtitle">Coefficients</div><canvas id="dct-coef"></canvas></div>',
+        '    <div class="dct-panel"><div class="panel-subtitle">Original 8×8 pixels</div><canvas id="dct-original"></canvas></div>',
+        '    <div class="dct-panel"><div class="panel-subtitle">Reconstructed block</div><canvas id="dct-recon"></canvas></div>',
+        '    <div class="dct-panel"><div class="panel-subtitle">64 DCT frequency weights</div><canvas id="dct-coef"></canvas></div>',
         '  </div>',
         '  <div class="comp-note" id="dct-note"></div>',
         '</div>',
         '<div class="demo panel comp-codec">',
-        '  <div class="demo-head"><div><div class="label">Interactive · Codec</div><h2>Pick the job, not the codec</h2></div>',
-        '    <label class="select-label">Job <select id="codec-job"><option value="delivery">Web / broadcast delivery</option><option value="intermediate">Editorial intermediate</option><option value="vfx">VFX / compositing plate</option><option value="archive">Archive / master</option></select></label>',
+        '  <div class="demo-head"><div><div class="label">Interactive · Codec selection</div><h2>Match the format to the next step in the pipeline</h2></div>',
+        '    <label class="select-label">Pipeline job <select id="codec-job"><option value="delivery">Web / broadcast delivery</option><option value="intermediate">Editorial intermediate</option><option value="vfx">VFX / compositing plate</option><option value="archive">Archive / master</option></select></label>',
         '  </div>',
         '  <div class="codec-card" id="codec-card"></div>',
-        '  <div class="comp-note">A codec is a set of trade-offs, not a quality ranking. Match it to the next operation the file has to survive.</div>',
+        '  <div class="comp-note">No single codec is “best” for every step: each trades file size against decode speed, bit depth precision, and color resolution. Choose the container built to survive what happens next.</div>',
         '</div>'
       ].join('\n');
 
@@ -202,12 +202,12 @@
         bitCtx.putImageData(bitImg, 0, 0);
         bitVal.textContent = String(bits);
         bitNote.textContent = bits <= 5
-          ? 'Severe banding: ' + (levels + 1) + ' levels per channel. The sky is now a set of stripes.'
+          ? 'Severe banding (' + (levels + 1) + ' brightness steps per channel): too few numbers exist to draw a smooth sky, so visible stair-step stripes appear.'
           : (bits <= 7
-            ? 'Visible banding: ' + (levels + 1) + ' levels. Dither trades the stripes for fine noise.'
+            ? 'Visible banding (' + (levels + 1) + ' steps per channel): enabling Dither breaks hard contour steps into fine random noise so gradients look smoother.'
             : (bits <= 9
-              ? 'Typical delivery range: ' + (levels + 1) + ' levels. Smooth gradients still need care.'
-              : 'Plenty of levels (' + (levels + 1) + '). Banding is unlikely to be the limit here.'));
+              ? 'Standard screen delivery (' + (levels + 1) + ' steps per channel, e.g. 8-bit = 256): works well on finished video, though delicate sky gradients can still band.'
+              : 'Generous bit depth (' + (levels + 1) + ' steps per channel): gradients stay smooth even under contrast pushes in grading or compositing.'));
       }
 
       bitEl.addEventListener('input', drawBits);
@@ -257,10 +257,10 @@
         chrZoomVal.textContent = chrZoom + '×';
         var bits = { '444': '4:4:4', '422': '4:2:2', '420': '4:2:0' }[chrMode];
         chrNote.textContent = chrMode === '444'
-          ? '4:4:4: full chroma resolution. Every pixel has its own Cb and Cr.'
+          ? '4:4:4 (full color resolution): every pixel keeps its own Y (luma brightness) plus full Cb and Cr (blue/red color difference) values. Crisp colored text and keying.'
           : (chrMode === '422'
-            ? '4:2:2: half the horizontal chroma. The colored text starts to smear sideways.'
-            : '4:2:0: a quarter of the chroma. Luma stays sharp; the color edges do not.');
+            ? '4:2:2 (half horizontal color resolution): luma brightness stays sharp, while Cb and Cr color samples are shared across 2 pixels horizontally—thin colored vertical lines soften.'
+            : '4:2:0 (quarter color resolution): one pair of Cb/Cr color samples is shared across each 2×2 pixel block. Toggle “Luma only” to see brightness is untouched while color smears.');
       }
 
       function rebuildChroma() {
@@ -356,10 +356,10 @@
         }
 
         qualityVal.textContent = String(quality);
-        keepEl.textContent = 'keep ' + keep + ' / 64 coefficients';
+        keepEl.textContent = 'keeping ' + keep + ' / 64 DCT wave weights';
         dctNote.textContent = quality >= 100
-          ? 'All 64 coefficients kept: the block is reconstructed exactly.'
-          : 'JPEG-style compression keeps the low frequencies first. The edge rings and the checkerboard softens as the high frequencies go.';
+          ? 'All 64 DCT wave weights are kept: adding every cosine pattern back together reconstructs the original 8×8 pixel block accurately.'
+          : 'JPEG-style codecs keep broad low-frequency weights (top-left) first and drop tiny high-frequency details (bottom-right)—smoothing fine checkerboards and creating faint ringing along sharp edges.';
       }
 
       blockEl.addEventListener('change', drawDct);

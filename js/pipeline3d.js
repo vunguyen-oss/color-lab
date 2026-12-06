@@ -24,13 +24,13 @@
   var STAGE_CAMERA = {
     scene:   { offset: [-0.65, 1.35, 3.65], look: [ 0.05,  0.12,  0.00] },
     sensor:  { offset: [-0.35, 1.05, 3.10], look: [-0.05,  0.05,  0.00] },
-    log:     { offset: [ 0.25, 1.25, 2.80], look: [ 0.00,  0.16,  0.00] },
+    log:     { offset: [ 0.20, 1.05, 2.35], look: [ 0.00, -0.12,  0.00] },
     file:    { offset: [ 0.45, 1.20, 2.65], look: [ 0.00,  0.04,  0.00] },
-    idt:     { offset: [ 0.20, 1.15, 2.90], look: [ 0.00,  0.10,  0.00] },
-    working: { offset: [ 0.70, 1.35, 3.10], look: [ 0.00,  0.14,  0.00] },
-    grade:   { offset: [ 0.35, 1.38, 2.90], look: [ 0.00,  0.08,  0.00] },
-    rrt:     { offset: [ 0.25, 1.20, 3.00], look: [ 0.00,  0.10,  0.00] },
-    odt:     { offset: [ 0.50, 1.30, 3.55], look: [ 0.35, -0.05,  0.00] },
+    idt:     { offset: [ 0.15, 0.95, 2.30], look: [ 0.00, -0.36,  0.00] },
+    working: { offset: [ 0.55, 1.15, 2.55], look: [ 0.05, -0.22,  0.00] },
+    grade:   { offset: [ 0.30, 1.15, 2.45], look: [ 0.00, -0.22,  0.00] },
+    rrt:     { offset: [ 0.20, 1.05, 2.35], look: [ 0.00, -0.20,  0.00] },
+    odt:     { offset: [ 0.40, 1.05, 2.60], look: [ 0.10, -0.38,  0.00] },
     display: { offset: [-1.05, 0.52, 2.55], look: [ 0.00,  0.16,  0.00] }
   };
 
@@ -257,39 +257,6 @@
     return new THREE.Color(r, g, b);
   }
 
-  function buildCurveRibbon(THREE, points, width, thickness) {
-    var curve = new THREE.CatmullRomCurve3(points);
-    var segs = 28;
-    var positions = [];
-    var indices = [];
-    var hw = width * 0.5;
-    var ht = thickness * 0.5;
-
-    for (var i = 0; i <= segs; i++) {
-      var u = i / segs;
-      var p = curve.getPoint(u);
-      positions.push(
-        p.x, p.y + ht, p.z - hw,
-        p.x, p.y + ht, p.z + hw,
-        p.x, p.y - ht, p.z - hw,
-        p.x, p.y - ht, p.z + hw
-      );
-      if (i < segs) {
-        var b = i * 4;
-        var n = (i + 1) * 4;
-        indices.push(b, b + 1, n + 1, b, n + 1, n);
-        indices.push(b + 2, n + 3, b + 3, b + 2, n + 2, n + 3);
-        indices.push(b + 1, b + 3, n + 3, b + 1, n + 3, n + 1);
-        indices.push(b, n + 2, b + 2, b, n, n + 2);
-      }
-    }
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
-  }
-
   // Builds the atmospheric dome, studio floor, and 3 obsidian zone decks
   function buildStudioZones(THREE, scene, backdropTex) {
     var dome = new THREE.Mesh(
@@ -366,6 +333,283 @@
     scene.add(zone3);
   }
 
+  // ---- decal textures used by the stage models ----------------------------
+  // A small card with a ramp + caption: used for the IDT's file in / scene out.
+  function makeCardTexture(THREE, title, sub, ramp) {
+    var C = CL.color;
+    var canvas = document.createElement('canvas');
+    canvas.width = 160; canvas.height = 208;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0b1118';
+    ctx.fillRect(0, 0, 160, 208);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.strokeRect(1.5, 1.5, 157, 205);
+    for (var x = 0; x < 128; x++) {
+      var t = x / 127;
+      var v = ramp === 'log' ? C.logc3.encode(t) : t;
+      var g = Math.round(C.clamp(v, 0, 1) * 255);
+      ctx.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
+      ctx.fillRect(16 + x, 22, 1, 86);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.strokeRect(15.5, 21.5, 129, 87);
+    ctx.fillStyle = '#e9f1f8';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText(title, 16, 138);
+    ctx.fillStyle = '#8fa2b3';
+    ctx.font = '12px monospace';
+    ctx.fillText(sub, 16, 160);
+    ctx.fillStyle = '#5c6f80';
+    ctx.font = '10px monospace';
+    ctx.fillText(ramp === 'log' ? 'log-encoded code' : 'scene-linear', 16, 184);
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // A grid board with axes and the identity diagonal; the live curve is a 3D line.
+  function makeGraphTexture(THREE, xLabel, yLabel, title) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 320; canvas.height = 240;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0a1016';
+    ctx.fillRect(0, 0, 320, 240);
+    var x0 = 32, y0 = 24, w = 256, h = 192;
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    for (var i = 0; i <= 4; i++) {
+      var gx = x0 + (w * i) / 4;
+      var gy = y0 + (h * i) / 4;
+      ctx.beginPath(); ctx.moveTo(gx, y0); ctx.lineTo(gx, y0 + h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(x0 + w, gy); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(x0, y0 + h); ctx.lineTo(x0 + w, y0); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#e9f1f8';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText(title, x0, 16);
+    ctx.fillStyle = '#8fa2b3';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(xLabel, x0 + w, y0 + h + 18);
+    ctx.textAlign = 'left';
+    ctx.save();
+    ctx.translate(14, y0 + h);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(yLabel, 0, 0);
+    ctx.restore();
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // A display target card: gamut triangle + peak-luminance bar + caption.
+  function makeTargetTexture(THREE, tri, strokeCss, label, nits) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 160; canvas.height = 224;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0b1118';
+    ctx.fillRect(0, 0, 160, 224);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.strokeRect(1.5, 1.5, 157, 221);
+    ctx.fillStyle = '#e9f1f8';
+    ctx.font = 'bold 17px monospace';
+    ctx.fillText(label, 12, 26);
+    ctx.beginPath();
+    tri.forEach(function (p, i) {
+      var px = 12 + (p[0] / 0.8) * 96;
+      var py = 152 - (p[1] / 0.9) * 122;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = strokeCss.replace('1)', '0.20)');
+    ctx.fill();
+    ctx.strokeStyle = strokeCss;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    var barH = (0.20 + 0.28 * Math.log10(nits / 30)) * 122;
+    ctx.fillStyle = strokeCss;
+    ctx.fillRect(124, 152 - barH, 16, barH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.strokeRect(123.5, 152.5 - barH, 17, barH);
+    ctx.fillStyle = '#8fa2b3';
+    ctx.font = '11px monospace';
+    ctx.fillText(nits + ' nits', 12, 178);
+    ctx.fillStyle = '#5c6f80';
+    ctx.font = '10px monospace';
+    ctx.fillText('gamut · peak', 12, 198);
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // The working-space plate: a chromaticity diagram with the AP1 and Rec.709 triangles.
+  function makeChromaticityTexture(THREE) {
+    var C = CL.color;
+    var CI = CL.cie;
+    var size = 256;
+    var canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    var img = ctx.createImageData(size, size);
+    var locus = CI.locus;
+
+    function inside(x, y) {
+      var c = false;
+      for (var i = 0, j = locus.length - 1; i < locus.length; j = i++) {
+        var xi = locus[i][0], yi = locus[i][1];
+        var xj = locus[j][0], yj = locus[j][1];
+        if (((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)) c = !c;
+      }
+      return c;
+    }
+
+    for (var py = 0; py < size; py++) {
+      var y = (1 - (py + 0.5) / size) * 0.9;
+      for (var px = 0; px < size; px++) {
+        var x = ((px + 0.5) / size) * 0.8;
+        var idx = (py * size + px) * 4;
+        if (!inside(x, y)) {
+          img.data[idx] = 10; img.data[idx + 1] = 16; img.data[idx + 2] = 22; img.data[idx + 3] = 255;
+          continue;
+        }
+        var rgb = C.xyzToRgb(C.xyToXYZ(x, y, 1), 'rec709');
+        var m = C.gamutMapSRGB(rgb);
+        img.data[idx] = Math.round(C.srgb.encode(C.clamp(m.rgb[0], 0, 1)) * 200);
+        img.data[idx + 1] = Math.round(C.srgb.encode(C.clamp(m.rgb[1], 0, 1)) * 200);
+        img.data[idx + 2] = Math.round(C.srgb.encode(C.clamp(m.rgb[2], 0, 1)) * 200);
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    function X(v) { return (v / 0.8) * size; }
+    function Y(v) { return (1 - v / 0.9) * size; }
+
+    ctx.beginPath();
+    locus.forEach(function (p, i) {
+      if (i === 0) ctx.moveTo(X(p[0]), Y(p[1])); else ctx.lineTo(X(p[0]), Y(p[1]));
+    });
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(235,244,250,0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    var rec = C.primaries.rec709;
+    ctx.beginPath();
+    [rec.r, rec.g, rec.b].forEach(function (p, i) {
+      if (i === 0) ctx.moveTo(X(p[0]), Y(p[1])); else ctx.lineTo(X(p[0]), Y(p[1]));
+    });
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    var ap1 = C.primaries.ap1;
+    ctx.beginPath();
+    [ap1.r, ap1.g, ap1.b].forEach(function (p, i) {
+      if (i === 0) ctx.moveTo(X(p[0]), Y(p[1])); else ctx.lineTo(X(p[0]), Y(p[1]));
+    });
+    ctx.closePath();
+    ctx.strokeStyle = '#57d9a3';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    var d65 = C.xyzToXy(C.white.D65);
+    ctx.beginPath();
+    ctx.arc(X(d65[0]), Y(d65[1]), 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    ctx.font = 'bold 14px monospace';
+    ctx.fillStyle = '#57d9a3';
+    ctx.fillText('AP1', X(0.42), Y(0.47));
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = '11px monospace';
+    ctx.fillText('709', X(0.24), Y(0.30));
+
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillStyle = '#e9f1f8';
+    ctx.fillText('CIE 1931 xy', 8, 18);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillStyle = '#57d9a3';
+    ctx.fillText('ACEScg working space', size - 8, size - 10);
+    ctx.textAlign = 'left';
+
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // The grade card: the actual CDL values the pipeline applies, drawn as sliders.
+  function makeGradeTexture(THREE) {
+    var C = CL.color;
+    var gp = (C.pipeline && C.pipeline.gradeParams) || { slope: 1, offset: 0, power: 1, sat: 1 };
+    var canvas = document.createElement('canvas');
+    canvas.width = 224; canvas.height = 168;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0b1118';
+    ctx.fillRect(0, 0, 224, 168);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.strokeRect(1.5, 1.5, 221, 165);
+    ctx.fillStyle = '#e9f1f8';
+    ctx.font = 'bold 17px monospace';
+    ctx.fillText('CDL grade', 12, 24);
+    [
+      ['slope', gp.slope, 2.0],
+      ['offset', gp.offset, 0.1],
+      ['power', gp.power, 2.0],
+      ['sat', gp.sat, 2.0]
+    ].forEach(function (r, i) {
+      var y = 48 + i * 23;
+      ctx.fillStyle = '#8fa2b3';
+      ctx.font = '11px monospace';
+      ctx.fillText(r[0], 12, y + 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(64, y - 4, 100, 8);
+      ctx.fillStyle = '#c792ea';
+      ctx.fillRect(64, y - 4, 100 * C.clamp(r[1] / r[2], 0, 1), 8);
+      ctx.fillStyle = '#e9f1f8';
+      ctx.fillText(String(r[1]), 172, y + 4);
+    });
+    ctx.fillStyle = '#5c6f80';
+    ctx.font = '10px monospace';
+    ctx.fillText('round-tripped in ACEScct', 12, 152);
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // The IDT's 3x3 matrix plate: header + faint cell grid (the lit cells are 3D meshes on top).
+  function makeMatrixTexture(THREE, title, sub) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 192; canvas.height = 224;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0b1118';
+    ctx.fillRect(0, 0, 192, 224);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.strokeRect(1.5, 1.5, 189, 221);
+    ctx.fillStyle = '#e9f1f8';
+    ctx.font = 'bold 20px monospace';
+    ctx.fillText(title, 14, 30);
+    ctx.fillStyle = '#8fa2b3';
+    ctx.font = '12px monospace';
+    ctx.fillText(sub, 14, 50);
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    for (var i = 0; i <= 3; i++) {
+      ctx.beginPath(); ctx.moveTo(24 + i * 48, 62); ctx.lineTo(24 + i * 48, 206); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(24, 62 + i * 48); ctx.lineTo(168, 62 + i * 48); ctx.stroke();
+    }
+    var tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   // Bespoke 3D model factory for each of the 10 stages
   function createStageModel(THREE, stageId, shared, isHolo) {
     var rootGroup = new THREE.Group();
@@ -401,6 +645,70 @@
 
     var darkMetal = matStd({ color: 0x18212b, roughness: 0.30, metalness: 0.80, envMapIntensity: 1.15 });
     var midMetal = matStd({ color: 0x273543, roughness: 0.28, metalness: 0.82, envMapIntensity: 1.25 });
+
+    // ---- shared decal / panel helpers (textures are cached on `shared`) ----
+    function sharedTex(key, make) {
+      if (isHolo) return null;
+      var cache = shared._texCache || (shared._texCache = {});
+      if (!cache[key]) cache[key] = make();
+      return cache[key];
+    }
+
+    function texMat(tex, extra) {
+      if (isHolo || !tex) return matStd();
+      // Slightly self-lit so the printed graph/label stays readable under any studio light.
+      return new THREE.MeshStandardMaterial(Object.assign({
+        map: tex,
+        emissive: 0xffffff,
+        emissiveMap: tex,
+        emissiveIntensity: 0.34,
+        roughness: 0.46,
+        metalness: 0.06,
+        envMapIntensity: 0.55
+      }, extra || {}));
+    }
+
+    // An upright readable panel: metal backing + textured face, leaning back by rot[0].
+    function panel(tex, w, h, pos, rot) {
+      var g = new THREE.Group();
+      g.position.set(pos[0], pos[1], pos[2]);
+      g.rotation.set(rot[0] || 0, rot[1] || 0, 0);
+      var back = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, h + 0.05, 0.04), midMetal);
+      back.position.z = -0.022;
+      g.add(back);
+      var face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), texMat(tex));
+      face.position.z = 0.002;
+      g.add(face);
+      rootGroup.add(g);
+      return g;
+    }
+
+    // Map a normalized (u, v) plot coordinate onto a makeGraphTexture() board of size W x H.
+    function graphXY(u, v, W, H) {
+      var cu = CL.color.clamp(u, 0, 1);
+      var cv = CL.color.clamp(v, 0, 1);
+      return [((32 + cu * 256) / 320 - 0.5) * W, (0.5 - (24 + (1 - cv) * 192) / 240) * H];
+    }
+
+    // A glowing 3D curve drawn just in front of a graph board.
+    function curveTube(points, color, emissive) {
+      var curve = new THREE.CatmullRomCurve3(points);
+      var mat = isHolo ? matTrans() : new THREE.MeshStandardMaterial({
+        color: color,
+        emissive: emissive,
+        emissiveIntensity: 0.78,
+        roughness: 0.25,
+        metalness: 0.2
+      });
+      return new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.017, 8, false), mat);
+    }
+
+    function post(x, yBottom, yTop, z) {
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, yTop - yBottom, 10), midMetal);
+      m.position.set(x, (yBottom + yTop) / 2, z);
+      rootGroup.add(m);
+      return m;
+    }
 
     if (stageId === 'scene') {
       // 01 Scene Light: Studio key-light + lens flare sprite + soft alpha volumetric cone + dark cyc + subject
@@ -620,16 +928,10 @@
       rootGroup.add(bayerMesh);
 
     } else if (stageId === 'log') {
-      // 03 Log Encode: ISP silicon package + gold pins + 3D log curve ribbon + linear->log compression bars
-      var chip = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 0.98), darkMetal);
+      // 03 Log Encode: ISP package carrying a literal LogC3 transfer-curve graph + linear-in / log-out bars
+      var chip = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.16, 0.98), darkMetal);
       chip.position.y = -0.62;
       rootGroup.add(chip);
-      var dieCap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.64, 0.06, 0.58),
-        matStd({ color: 0x2c3f4f, roughness: 0.20, metalness: 0.88, envMapIntensity: 1.3 })
-      );
-      dieCap.position.y = -0.52;
-      rootGroup.add(dieCap);
 
       var pinMat = matStd({ color: 0xe6a84c, roughness: 0.25, metalness: 0.95, envMapIntensity: 1.4 });
       for (var p = -2; p <= 2; p++) {
@@ -641,32 +943,37 @@
         rootGroup.add(pinB);
       }
 
-      var logPts = [];
-      for (var k = 0; k <= 14; k++) {
-        var t = k / 14;
-        var yVal = CL.color.logc3.encode(t * 16.0);
-        logPts.push(new THREE.Vector3(-0.52 + t * 1.08, -0.45 + yVal * 0.90, -0.14));
-      }
-      var ribbonMat = matStd({
-        color: 0xffb454,
-        emissive: 0xff9b2f,
-        emissiveIntensity: 0.52,
-        roughness: 0.26,
-        metalness: 0.35
-      });
-      rootGroup.add(new THREE.Mesh(buildCurveRibbon(THREE, logPts, 0.22, 0.045), ribbonMat));
-      dynamic.accentMat = ribbonMat;
+      // The graph is the stage: scene-linear in (x) -> LogC3 code out (y)
+      var logBoard = panel(
+        sharedTex('logGraph', function () {
+          return makeGraphTexture(THREE, 'scene-linear in', 'LogC3 code', 'LogC3 encode');
+        }),
+        1.0, 0.75, [0, -0.04, -0.22], [-0.16, 0, 0]
+      );
+      post(-0.36, -0.54, -0.36, -0.25);
+      post(0.36, -0.54, -0.36, -0.25);
 
+      var logPts = [];
+      for (var k = 0; k <= 20; k++) {
+        var lt = k / 20;
+        var lxy = graphXY(lt, CL.color.logc3.encode(lt * 16.0), 1.0, 0.75);
+        logPts.push(new THREE.Vector3(lxy[0], lxy[1], 0.03));
+      }
+      var logCurve = curveTube(logPts, 0xffb454, 0xff9b2f);
+      logBoard.add(logCurve);
+      dynamic.accentMat = logCurve.material;
+
+      // Compression bars: three tall scene-linear values in, three short log codes out
       var barMat = matStd({ color: 0x57d9a3, emissive: 0x57d9a3, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.2 });
-      [0.18, 0.50, 0.88].forEach(function (h, i) {
+      [0.20, 0.42, 0.62].forEach(function (h, i) {
         var inBar = new THREE.Mesh(new THREE.BoxGeometry(0.075, h, 0.075), barMat);
-        inBar.position.set(-0.42 + i * 0.11, -0.46 + h * 0.5, 0.26);
+        inBar.position.set(-0.44 + i * 0.11, -0.54 + h * 0.5, 0.32);
         rootGroup.add(inBar);
       });
       var outBarMat = matStd({ color: 0xffb454, emissive: 0xffb454, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.2 });
-      [0.24, 0.33, 0.40].forEach(function (h, i) {
+      [0.22, 0.29, 0.35].forEach(function (h, i) {
         var outBar = new THREE.Mesh(new THREE.BoxGeometry(0.075, h, 0.075), outBarMat);
-        outBar.position.set(0.14 + i * 0.11, -0.46 + h * 0.5, 0.26);
+        outBar.position.set(0.22 + i * 0.11, -0.54 + h * 0.5, 0.32);
         rootGroup.add(outBar);
       });
 
@@ -721,47 +1028,74 @@
       }
 
     } else if (stageId === 'idt') {
-      // 05 IDT: Triangular matrix prism + entrance/exit rings
-      var plinth = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 0.98), darkMetal);
-      plinth.position.y = -0.74;
+      // 05 IDT: camera file card in -> 3x3 matrix plate -> ACES scene-linear card out
+      var plinth = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.14, 0.92), darkMetal);
+      plinth.position.y = -0.75;
       rootGroup.add(plinth);
 
-      var inGate = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 10, 22), midMetal);
-      inGate.rotation.y = Math.PI / 2;
-      inGate.position.set(-0.42, -0.18, 0);
-      rootGroup.add(inGate);
+      // Input: the log-encoded camera file (LogC3 code values, AWG3 primaries)
+      panel(
+        sharedTex('idtIn', function () {
+          return makeCardTexture(THREE, 'LogC3', 'AWG3 camera', 'log');
+        }),
+        0.40, 0.52, [-0.46, -0.36, -0.04], [-0.14, 0.32, 0]
+      );
 
-      var outGate = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.036, 10, 24), midMetal);
-      outGate.rotation.y = Math.PI / 2;
-      outGate.position.set(0.42, -0.12, 0);
-      rootGroup.add(outGate);
+      // Output: decoded + re-primaried ACES scene-linear (AP1)
+      panel(
+        sharedTex('idtOut', function () {
+          return makeCardTexture(THREE, 'ACEScg', 'AP1 linear', 'linear');
+        }),
+        0.40, 0.52, [0.46, -0.36, -0.04], [-0.14, -0.32, 0]
+      );
 
-      var prismMat = isHolo ? matTrans() : new THREE.MeshPhysicalMaterial({
+      // The transform itself: a 3x3 matrix of lit cells
+      var matrixBoard = panel(
+        sharedTex('idtMatrix', function () {
+          return makeMatrixTexture(THREE, 'IDT', '3x3 matrix');
+        }),
+        0.48, 0.56, [0, -0.34, 0.06], [-0.12, 0, 0]
+      );
+      var cellMat = isHolo ? matTrans() : new THREE.MeshStandardMaterial({
         color: 0x6ef0b8,
         emissive: 0x1b6d4d,
-        emissiveIntensity: 0.42,
-        roughness: 0.10,
-        metalness: 0.08,
-        transparent: true,
-        opacity: 0.74,
-        ior: 1.5,
-        envMapIntensity: 1.6
+        emissiveIntensity: 0.85,
+        roughness: 0.25,
+        metalness: 0.2
       });
-      var prism = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.72, 3), prismMat);
-      prism.rotation.y = Math.PI / 6;
-      prism.position.set(0, -0.22, 0);
-      rootGroup.add(prism);
-      dynamic.accentMat = prismMat;
+      var cellWeights = [
+        [0.95, 0.30, 0.18],
+        [0.22, 0.90, 0.26],
+        [0.16, 0.34, 0.88]
+      ];
+      for (var row = 0; row < 3; row++) {
+        for (var col = 0; col < 3; col++) {
+          var cell = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.092, 0.02), cellMat);
+          cell.position.set((col - 1) * 0.12, 0.065 - row * 0.12, 0.014);
+          if (!isHolo) cell.scale.setScalar(0.45 + cellWeights[row][col] * 0.55);
+          matrixBoard.add(cell);
+        }
+      }
+      dynamic.accentMat = cellMat;
 
     } else if (stageId === 'working') {
-      // 06 ACEScg: 3D RGB gamut wireframe volume + colored R/G/B axes + floating live probe sphere
-      var socket = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.70, 0.14, 24), darkMetal);
-      socket.position.y = -0.84;
+      // 06 ACEScg: the working-space gamut plate (CIE xy + AP1 triangle) + live RGB probe cube
+      var socket = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.14, 32), darkMetal);
+      socket.position.y = -0.85;
       rootGroup.add(socket);
 
+      panel(
+        sharedTex('ap1Plate', function () { return makeChromaticityTexture(THREE); }),
+        0.98, 0.98, [-0.18, -0.16, -0.20], [-0.18, 0.10, 0]
+      );
+      post(-0.44, -0.78, -0.62, -0.22);
+      post(0.08, -0.78, -0.62, -0.24);
+
+      // Live RGB probe: where the current packet sits inside the AP1 working volume
       var cubeGroup = new THREE.Group();
-      cubeGroup.position.y = -0.10;
+      cubeGroup.position.set(0.42, -0.48, 0.34);
       cubeGroup.rotation.set(0.22, -0.45, 0.12);
+      cubeGroup.scale.setScalar(0.56);
 
       var boxGeo = new THREE.BoxGeometry(0.82, 0.82, 0.82);
       var wireMat = new THREE.LineBasicMaterial({
@@ -776,7 +1110,7 @@
         cubeGroup.add(new THREE.Mesh(boxGeo, new THREE.MeshPhysicalMaterial({
           color: 0x57d9a3,
           transparent: true,
-          opacity: 0.08,
+          opacity: 0.16,
           roughness: 0.1,
           depthWrite: false,
           envMapIntensity: 1.2
@@ -838,58 +1172,65 @@
         roughness: 0.22,
         metalness: 0.35
       });
-      var cctLoop = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.024, 10, 32, Math.PI * 1.55), cctMat);
-      cctLoop.position.set(0, -0.02, -0.04);
-      cctLoop.rotation.z = -Math.PI * 0.25;
-      rootGroup.add(cctLoop);
+      // The stage's actual job: a CDL card (slope / offset / power / sat) applied in ACEScct
+      panel(
+        sharedTex('gradeCard', function () { return makeGradeTexture(THREE); }),
+        0.62, 0.465, [0, -0.02, -0.24], [-0.20, 0, 0]
+      );
+      post(-0.22, -0.52, -0.24, -0.27);
+      post(0.22, -0.52, -0.24, -0.27);
+      var cctRail = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.035, 0.035), cctMat);
+      cctRail.position.set(0, -0.30, -0.20);
+      rootGroup.add(cctRail);
       dynamic.accentMat = cctMat;
 
     } else if (stageId === 'rrt') {
-      // 08 RRT: 3D S-curve tone-mapping chute + HDR input/output bars
-      var base = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.86), darkMetal);
+      // 08 RRT: the tone curve itself — scene-linear in (x) -> display-referred out (y)
+      var base = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.14, 0.86), darkMetal);
       base.position.y = -0.71;
       rootGroup.add(base);
 
+      var rrtBoard = panel(
+        sharedTex('rrtGraph', function () {
+          return makeGraphTexture(THREE, 'scene-linear in', 'display out', 'RRT tone curve');
+        }),
+        1.04, 0.78, [0, -0.10, -0.18], [-0.16, 0, 0]
+      );
+      post(-0.38, -0.64, -0.44, -0.21);
+      post(0.38, -0.64, -0.44, -0.21);
+
       var sPts = [];
-      for (var s = 0; s <= 18; s++) {
-        var u = s / 18;
+      for (var s = 0; s <= 20; s++) {
+        var u = s / 20;
         var lin = u * 8.0;
         var fit = CL.color.hill.fit([lin, lin, lin])[0];
-        sPts.push(new THREE.Vector3(-0.50 + u * 1.04, -0.54 + fit * 0.82, 0));
+        var sxy = graphXY(u, fit, 1.04, 0.78);
+        sPts.push(new THREE.Vector3(sxy[0], sxy[1], 0.03));
       }
-      var sMat = matStd({
-        color: 0x4cc2ff,
-        emissive: 0x2692cf,
-        emissiveIntensity: 0.48,
-        roughness: 0.20,
-        metalness: 0.38
-      });
-      rootGroup.add(new THREE.Mesh(buildCurveRibbon(THREE, sPts, 0.34, 0.048), sMat));
-      dynamic.accentMat = sMat;
-
-      var post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.68, 10), midMetal);
-      post1.position.set(0.40, -0.32, 0);
-      rootGroup.add(post1);
+      var sCurve = curveTube(sPts, 0x4cc2ff, 0x2692cf);
+      rrtBoard.add(sCurve);
+      dynamic.accentMat = sCurve.material;
 
       if (!isHolo) {
+        // HDR scene value in (tall) vs display-referred value out (rolled off)
         var inSpike = new THREE.Mesh(
-          new THREE.BoxGeometry(0.085, 0.82, 0.085),
+          new THREE.BoxGeometry(0.085, 0.62, 0.085),
           new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb454, emissiveIntensity: 0.55, roughness: 0.25 })
         );
-        inSpike.position.set(-0.46, -0.22, 0.30);
+        inSpike.position.set(-0.50, -0.33, 0.30);
         rootGroup.add(inSpike);
 
         var outRoll = new THREE.Mesh(
-          new THREE.BoxGeometry(0.085, 0.38, 0.085),
+          new THREE.BoxGeometry(0.085, 0.30, 0.085),
           new THREE.MeshStandardMaterial({ color: 0x4cc2ff, emissive: 0x4cc2ff, emissiveIntensity: 0.55, roughness: 0.25 })
         );
-        outRoll.position.set(0.46, -0.44, 0.30);
+        outRoll.position.set(0.50, -0.49, 0.30);
         rootGroup.add(outRoll);
       }
 
     } else if (stageId === 'odt') {
-      // 09 ODT: Output splitter manifold + 3 exit collars
-      var baseManifold = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 0.98), darkMetal);
+      // 09 ODT: the display-target choice — one target card per output (gamut triangle + peak nits)
+      var baseManifold = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.14, 0.98), darkMetal);
       baseManifold.position.y = -0.68;
       rootGroup.add(baseManifold);
 
@@ -901,23 +1242,25 @@
         metalness: 0.55,
         envMapIntensity: 1.3
       });
-      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.40, 0.50, 6), hubMat);
-      hub.position.y = -0.34;
+      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.20, 20), hubMat);
+      hub.position.set(0, -0.51, 0.26);
       rootGroup.add(hub);
       dynamic.accentMat = hubMat;
 
+      var REC709 = [[0.64, 0.33], [0.30, 0.60], [0.15, 0.06]];
+      var P3 = [[0.680, 0.320], [0.265, 0.690], [0.150, 0.060]];
+      var REC2020 = [[0.708, 0.292], [0.170, 0.797], [0.131, 0.046]];
       [
-        { pos: [0.40, -0.30,  0.00], rot: [0, 0, Math.PI / 2], col: 0x4cc2ff },
-        { pos: [0.30, -0.20, -0.30], rot: [Math.PI / 4, 0, Math.PI / 2], col: 0xc792ea },
-        { pos: [0.30, -0.40,  0.30], rot: [-Math.PI / 4, 0, Math.PI / 2], col: 0x9ad0ff }
-      ].forEach(function (port) {
-        var pCollar = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.10, 0.10, 0.14, 12),
-          isHolo ? midMetal : new THREE.MeshStandardMaterial({ color: port.col, emissive: port.col, emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.25 })
+        { key: 'odt709', tri: REC709, css: 'rgba(76,194,255,1)', label: 'Rec.709', nits: 100, pos: [-0.44, -0.34, 0.02], ry: 0.34 },
+        { key: 'odtP3', tri: P3, css: 'rgba(199,146,234,1)', label: 'DCI-P3', nits: 500, pos: [0.0, -0.33, -0.20], ry: 0 },
+        { key: 'odt2020', tri: REC2020, css: 'rgba(154,208,255,1)', label: 'Rec.2020', nits: 1000, pos: [0.44, -0.34, 0.02], ry: -0.34 }
+      ].forEach(function (t) {
+        panel(
+          sharedTex(t.key, function () {
+            return makeTargetTexture(THREE, t.tri, t.css, t.label, t.nits);
+          }),
+          0.36, 0.504, t.pos, [-0.14, t.ry, 0]
         );
-        pCollar.position.set(port.pos[0], port.pos[1], port.pos[2]);
-        pCollar.rotation.set(port.rot[0], port.rot[1], port.rot[2]);
-        rootGroup.add(pCollar);
       });
 
     } else if (stageId === 'display') {
@@ -1835,6 +2178,12 @@
       Object.keys(this._shared).forEach(function (k) {
         if (this._shared[k] && this._shared[k].dispose) this._shared[k].dispose();
       }, this);
+      if (this._shared._texCache) {
+        Object.keys(this._shared._texCache).forEach(function (k) {
+          var t = this._shared._texCache[k];
+          if (t && t.dispose) t.dispose();
+        }, this);
+      }
     }
     if (this.renderer) this.renderer.dispose();
     this.container.innerHTML = '';

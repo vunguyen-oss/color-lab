@@ -41,10 +41,10 @@
         '      <div class="swatch swatch-tall" id="gamut-swatch"></div>',
         '      <div class="table-wrap"><table class="data-table gamut-table" id="gamut-table"></table></div>',
         '      <div class="preset-row" id="gamut-presets"></div>',
-        '      <p class="readout-note">Negative values mean the color lies outside that gamut: you would need a negative amount of one primary to make it. Values above 1 are brighter than the space’s white point, not out of gamut. The triangle is the set of chromaticities the three primaries can reach.</p>',
+        '      <p class="readout-note">Negative RGB values mean that color lies outside that space’s triangle (gamut): you would need negative light to mix it. Values above <code>1.0</code> simply mean the color is brighter than that space’s white reference—not out of gamut.</p>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">AP1 and AP0 primaries are mathematical. AP0’s green sits at y = 1.0 and its blue at y = −0.077, so its triangle leaves this view — that is why it can hold colors no display can show.</div>',
+        '  <div class="demo-note">ACES AP1 and AP0 use mathematical reference primaries rather than physical screen LEDs. AP0’s green (<code>y = 1.0</code>) and blue (<code>y = −0.077</code>) stretch outside the human horseshoe on purpose so AP0 can archive every real color with positive numbers.</div>',
         '</div>'
       ].join('\n');
 

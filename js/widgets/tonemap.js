@@ -48,7 +48,7 @@
       var demo = [
         '<div class="demo panel tonemap-demo">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive</div><h2>Five highlight stories</h2></div>',
+        '    <div><div class="label">Interactive</div><h2>How five tone mappers compress bright highlights</h2></div>',
         '    <div class="demo-controls"><button class="btn" id="tm-reset">Reset</button></div>',
         '  </div>',
         '  <div class="tm-controls">',
@@ -61,17 +61,17 @@
         '  <div class="canvas-wrap ab-wrap"><canvas id="tm-canvas"></canvas></div>',
         '  <div class="tm-bottom">',
         '    <div class="tm-curve-wrap">',
-        '      <div class="panel-subtitle">Tone curves & scene histogram</div>',
+        '      <div class="panel-subtitle">Tone-mapping curves vs. scene brightness histogram</div>',
         '      <div class="canvas-wrap"><canvas id="tm-curve"></canvas></div>',
         '      <div class="tm-legend" id="tm-legend"></div>',
         '    </div>',
         '    <div class="tm-hue">',
-        '      <div class="panel-subtitle">Saturated emitter hue</div>',
+        '      <div class="panel-subtitle">Bright primary hue shift (HSV Δh)</div>',
         '      <div class="hue-grid" id="tm-hue"></div>',
-        '      <p class="readout-note">HSV hue after each operator. A large Δ means the operator moved the emitter’s hue.</p>',
+        '      <p class="readout-note">Hue angle after each operator runs at the current exposure. A large Δh shows <b>hue skew</b>—for example, bright red bending toward yellow/orange when channels clip independently.</p>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">All five operators receive the same exposed AP1 scene. ACES 1.x is the filmic reference; AgX is the newer hue-preserving alternative; Hable and Reinhard are classic SDR curves; Clip is the baseline.</div>',
+        '  <div class="demo-note">All five operators start from the same <b>scene-referred AP1</b> (ACEScg) image. <b>ACES 1.x</b> uses a filmic S-curve; <b>AgX</b> desaturates bright lights smoothly toward white to protect hue; <b>Hable</b> and <b>Reinhard</b> are classic game/CG tone curves; <b>Clip</b> cuts off everything above 1.0, slamming bright areas into flat white or neon hues.</div>',
         '</div>'
       ].join('\n');
 
@@ -160,8 +160,8 @@
           yTicks: [0, 0.25, 0.5, 0.75, 1],
           xFormat: function (v) { return v > 0 ? '+' + v : String(v); },
           yFormat: function (v) { return v.toFixed(2); },
-          xLabel: 'scene luminance (stops relative to 1.0)',
-          yLabel: 'display-linear output'
+          xLabel: 'scene luminance (stops relative to 1.0 diffuse white)',
+          yLabel: 'display-linear signal (0 = black, 1 = screen max)'
         });
 
         // Histogram, shifted by exposure.

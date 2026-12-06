@@ -294,6 +294,40 @@
     });
     add(pSec, 'RRT + ODT matches Hill ACES + sRGB encode', rrtOdtOut, rrtOdtRef, 1e-6);
 
+    var deep = section('Go deeper cards', 'Every teaching module carries optional depth; figures, checks and copy resolve.');
+    var teach = ['pipeline', 'light', 'vision', 'transfer', 'spaces', 'two-axes', 'ocio', 'tonemap', 'grade', 'sensor', 'compress'];
+    var figReg = (CL.deep && CL.deep.figures) || {};
+    var deepTotal = 0;
+    var checkTotal = 0;
+    var figTotal = 0;
+    teach.forEach(function (id) {
+      var blocks = (CL.lessons.content[id] && CL.lessons.content[id].deep) || [];
+      deepTotal += blocks.length;
+      add(deep, id + ' · at least 3 cards', blocks.length >= 3, true, 0);
+
+      var shapes = blocks.every(function (b) {
+        if (!b || !b.title) return false;
+        if (!b.body && !b.figure) return false;
+        if (b.body && String(b.body).length < 40) return false;
+        if (b.check && !(b.check.q && b.check.a)) return false;
+        return true;
+      });
+      add(deep, id + ' · cards have title, content and complete checks', shapes, true, 0);
+
+      var figs = blocks.filter(function (b) { return b && b.figure; }).map(function (b) {
+        return typeof b.figure === 'string' ? b.figure : b.figure.id;
+      });
+      figTotal += figs.length;
+      add(deep, id + ' · figure ids resolve', figs.every(function (f) { return !!figReg[f]; }), true, 0);
+
+      blocks.forEach(function (b) { if (b.check) checkTotal++; });
+    });
+    add(deep, 'teaching modules with depth', teach.length, 11, 0);
+    add(deep, 'total deep cards', deepTotal, 37, 0);
+    add(deep, 'cards with a self-check', checkTotal, 37, 0);
+    add(deep, 'figures wired to content', figTotal, 8, 0);
+    add(deep, 'no local absolute paths in copy', JSON.stringify(CL.lessons.content).indexOf('3_Resources') === -1, true, 0);
+
     return sections;
   }
 
@@ -354,9 +388,9 @@
       view.innerHTML = [
         '<article class="module selftest-page">',
         '  <header class="module-head">',
-        '    <div class="kicker">Quality gate</div>',
-        '    <h1>Self-test</h1>',
-        '    <p class="lede">Every number below is computed by the same <code>js/color.js</code>, <code>js/spectral.js</code>, <code>js/scenes.js</code>, <code>js/sensor.js</code> and <code>js/compression.js</code> the modules use, then checked against published reference values. This is the M1–M4 gate: it must be green before any of the visual modules can be trusted.</p>',
+        '    <div class="kicker">Automated verification gate</div>',
+        '    <h1>Self-test suite</h1>',
+        '    <p class="lede">Every value below is calculated live by the exact math engines powering the labs (<code>js/color.js</code>, <code>js/spectral.js</code>, <code>js/scenes.js</code>, <code>js/sensor.js</code>, and <code>js/compression.js</code>), then verified against published industry standards (CIE, ACES, ARRI, SMPTE). All checks must pass so you can trust every graph and preview.</p>',
         '  </header>',
         '  <div class="selftest-actions"><button class="btn" id="st-rerun">Run again</button></div>',
         '  <div class="selftest-banner" id="st-banner"></div>',

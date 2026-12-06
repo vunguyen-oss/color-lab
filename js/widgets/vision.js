@@ -54,10 +54,10 @@
         '      <div class="swatch swatch-tall" id="cie-swatch"></div>',
         '      <div class="readout-grid" id="cie-readout"></div>',
         '      <div class="preset-row" id="cie-presets"></div>',
-        '      <p class="readout-note">Chromaticity has no brightness. We set <code>Y = 1</code>, then normalise the sRGB patch so <code>max(R,G,B) = 1</code>. The swatch is a chromaticity sample, not a luminance measurement.</p>',
+        '      <p class="readout-note">Chromaticity coordinates <code>(x, y)</code> measure hue and saturation only, ignoring brightness. Here we lock brightness <code>Y = 1</code> and scale the swatch so the brightest channel hits 1.0—showing pure color quality rather than exposure.</p>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">The horseshoe is the spectral locus; the straight dashed edge is the line of purples. The sRGB triangle is the part a normal monitor can show.</div>',
+        '  <div class="demo-note">The horseshoe border ("spectral locus") plots pure single-wavelength light (380–700 nm); the dashed bottom line ("line of purples") connects violet and red mixtures. The triangle marks the subset of colors an sRGB monitor can actually display.</div>',
         '</div>'
       ].join('\n');
 
@@ -103,7 +103,7 @@
         swatchRgb = mapped.map(function (v) { return C.srgb.encode(C.clamp(v, 0, 1)); });
         swatchEl.style.background = rgbCss(swatchRgb);
 
-        var near = insideLocus ? '' : '<div class="metric-note warn-text">Outside the spectral locus — no real light has this chromaticity.</div>';
+        var near = insideLocus ? '' : '<div class="metric-note warn-text">Outside the human vision horseshoe (spectral locus) — no physical light can create this point.</div>';
         var row = function (label, value, cls) {
           return '<div class="metric"><span>' + label + '</span><b class="' + (cls || '') + '">' + value + '</b></div>';
         };

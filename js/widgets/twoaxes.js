@@ -226,9 +226,9 @@
         '  </div>',
         '  <div class="axes-status warn" id="axes-status"></div>',
         '  <div class="axis-grid" id="axis-grid"></div>',
-        '  <div class="axis-caption">Top row: same transfer function, different gamut. Left column: same gamut, different transfer function.</div>',
+        '  <div class="axis-caption">Left-to-right changes the gamut triangle (Rec.709 vs. wide AP1). Top-to-bottom changes the brightness curve (Linear vs. LogC4).</div>',
         '  <div class="axis-detail" id="axis-detail"></div>',
-        '  <div class="demo-note">The emitter is AP1 red. In Rec.709 it becomes a negative green/blue before gamut mapping, so the Rec.709 cells clip it before decoding. The AP1 cells keep it, but the sRGB display still has to map that out-of-gamut red — which is why it looks pink.</div>',
+        '  <div class="demo-note">The glowing emitter uses vivid AP1 red. Converting it into narrow Rec.709 creates negative green/blue numbers, which clip to zero before decoding—destroying saturation permanently. AP1 preserves the full color, though your sRGB monitor still shifts it slightly toward pink when mapping it onto screen.</div>',
         '</div>'
       ].join('\n');
 
@@ -338,20 +338,20 @@
         var enc = getEncoded(sceneMode);
         if (viewMode === 'raw') {
           statusEl.className = 'axes-status warn';
-          statusEl.innerHTML = '<b>NO VIEW TRANSFORM</b> · code values are being sent straight to the sRGB display.';
+          statusEl.innerHTML = '<b>RAW BUFFER (NO CONVERSION)</b> · file numbers go straight to your sRGB screen without decoding their transfer curve or primaries.';
           return;
         }
         var maxErr = Math.max.apply(null, enc.map(function (e) { return e.maxErr; }));
         var maxClip = Math.max.apply(null, enc.map(function (e) { return Math.max(e.gamutPct, e.codePct); }));
         if (sceneMode === 'chart') {
           statusEl.className = 'axes-status ok';
-          statusEl.innerHTML = '<b>DISPLAY TRANSFORM</b> · the in-gamut chart converges across all four containers (max Δ ' + maxErr.toExponential(1) + ').';
+          statusEl.innerHTML = '<b>COLOR-MANAGED VIEW</b> · all four containers decode back to the exact same scene (max difference ' + maxErr.toExponential(1) + ').';
         } else {
           statusEl.className = 'axes-status ' + (maxClip > 0.05 ? 'warn' : 'ok');
-          statusEl.innerHTML = '<b>DISPLAY TRANSFORM</b> · ' +
+          statusEl.innerHTML = '<b>COLOR-MANAGED VIEW</b> · ' +
             (maxClip > 0.05
-              ? 'Rec.709 clipped ' + maxClip.toFixed(1) + '% of the emitter; AP1 keeps it.'
-              : 'all containers kept the emitter.');
+              ? 'narrow Rec.709 clipped ' + maxClip.toFixed(1) + '% of the vivid emitter; wide AP1 preserved it.'
+              : 'all containers preserved the emitter.');
         }
       }
 
@@ -368,13 +368,13 @@
 
         var msg;
         if (viewMode === 'raw') {
-          msg = 'The same scene becomes four different-looking buffers. That is what “raw” means: the code values are interpreted as sRGB without asking what they encode.';
+          msg = 'The exact same scene produces four totally different-looking images when shown "raw" (meaning pixel numbers go straight to your monitor with no curve decode or gamut conversion).';
         } else if (sceneMode === 'chart') {
-          msg = 'All four containers decode back to the same AP1 scene. When the container is not clipping, the color space is transparent.';
+          msg = 'All four containers decode back to the same ACEScg (AP1) scene. When nothing clips, the storage format stays invisible.';
         } else {
           msg = clip > 0.05
-            ? 'This container clipped the emitter. The decoder cannot recover what the encoder threw away.'
-            : 'AP1 keeps the emitter without clipping. The Rec.709 cells had to throw part of it away.';
+            ? 'This container clipped the vivid emitter because Rec.709 cannot hold AP1 red without negative channels. Decoding cannot recover clipped data.'
+            : 'Wide AP1 primaries store the saturated emitter without clipping, even after changing the brightness curve to LogC4.';
         }
 
         detailEl.innerHTML =

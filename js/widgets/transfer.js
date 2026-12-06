@@ -39,8 +39,8 @@
         '<div class="demo panel transfer-demo">',
         '  <div class="demo-head">',
         '    <div>',
-        '      <div class="label">Transfer function lab</div>',
-        '      <h2>Encode the same light seven ways</h2>',
+        '      <div class="label">Interactive · Brightness Curves</div>',
+        '      <h2>Seven ways to encode the same light</h2>',
         '    </div>',
         '    <div class="segmented" id="tf-tabs" role="tablist" aria-label="Curve group">',
         '      <button class="seg active" data-tab="scene" role="tab" aria-selected="true">Scene-linear</button>',
@@ -51,7 +51,7 @@
         '  <div class="tf-tab" id="tf-scene">',
         '    <div class="tf-toolbar">',
         '      <div class="chips" id="tf-chips"></div>',
-        '      <label class="switch"><input type="checkbox" id="tf-logx" checked><span class="switch-track"></span><span>Log x-axis (stops)</span></label>',
+        '      <label class="switch"><input type="checkbox" id="tf-logx" checked><span class="switch-track"></span><span>Log x-axis (stops: each +1 doubles light)</span></label>',
         '    </div>',
         '    <div class="canvas-wrap">',
         '      <canvas id="tf-plot"></canvas>',
@@ -80,7 +80,7 @@
         '    <div class="table-wrap" id="tf-hdr-table"></div>',
         '  </div>',
 
-        '  <div class="demo-note">Everything here is an encoded code value displayed raw as sRGB — not a color-managed view. That is the point: the numbers are not the look.</div>',
+        '  <div class="demo-note">The grayscale strips above display each curve’s raw stored code values directly on your sRGB monitor (with no viewing LUT). That is why LogC3 looks pale and flat—log curves are built to store wide brightness safely in files, not to look finished on screen.</div>',
         '</div>'
       ].join('\n');
 

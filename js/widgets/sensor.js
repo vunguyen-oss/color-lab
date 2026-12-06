@@ -141,7 +141,7 @@
       var demo = [
         '<div class="demo panel sensor-bayer">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive · Bayer</div><h2>One pixel, one color</h2></div>',
+        '    <div><div class="label">Interactive · Bayer CFA</div><h2>How a Bayer sensor captures color (one channel per photosite)</h2></div>',
         '    <div class="segmented" id="bayer-view">',
         '      <button class="seg active" data-view="scene">Scene</button>',
         '      <button class="seg" data-view="mosaic">Bayer raw</button>',
@@ -151,9 +151,9 @@
         '  <div class="sensor-layout">',
         '    <div class="canvas-wrap bayer-wrap"><canvas id="bayer-canvas"></canvas></div>',
         '    <div class="sensor-side">',
-        '      <div class="panel-subtitle">RGGB pattern</div>',
+        '      <div class="panel-subtitle">RGGB Bayer CFA (Color Filter Array) mosaic</div>',
         '      <div class="cfa-grid"><span class="cfa r">R</span><span class="cfa g">G</span><span class="cfa g">G</span><span class="cfa b">B</span></div>',
-        '      <div class="readout-note">A Bayer sensor measures one channel per photosite: 50% green, 25% red, 25% blue. The other two channels are invented by demosaicing.</div>',
+        '      <div class="readout-note">Each light-sensing bucket (<b>photosite</b>) only counts raw photons; a microscopic color filter above it lets through just one channel in a repeating 2×2 <b>RGGB</b> grid (50% green, matching human luminance acuity, plus 25% red and 25% blue). <b>Demosaicing</b> interpolates the two missing color channels for every pixel from its neighbors.</div>',
         '      <label class="slider-label">Zoom <input type="range" id="bayer-zoom" min="1" max="4" step="1" value="1"><span id="bayer-zoom-val">1×</span></label>',
         '      <label class="select-label">Demosaic <select id="bayer-method"><option value="bilinear">Bilinear</option><option value="nearest">Nearest</option></select></label>',
         '      <div class="sensor-stat" id="bayer-stat"></div>',
@@ -162,7 +162,7 @@
         '</div>',
         '<div class="demo panel sensor-iso">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive · Exposure</div><h2>ISO is gain, not sensitivity</h2></div>',
+        '    <div><div class="label">Interactive · Exposure</div><h2>ISO is amplification gain, not higher sensor sensitivity</h2></div>',
         '    <button class="btn" id="iso-reset">Reset</button>',
         '  </div>',
         '  <div class="iso-controls">',
@@ -179,7 +179,7 @@
         '  </div>',
         '  <div class="canvas-wrap iso-ruler-wrap"><canvas id="iso-ruler"></canvas></div>',
         '  <div class="iso-note" id="iso-note"></div>',
-        '  <div class="demo-note">Fixed shutter and aperture: ISO is applied as gain. You can trade light for gain with the shutter, but you cannot trade noise away. The ruler shows the usable scene range from the noise floor to clipping.</div>',
+        '  <div class="demo-note">With lens aperture fixed, raising <b>ISO</b> only applies electronic <b>gain</b> (amplification) to the sensor signal—it does not capture more photons. If you underexpose via faster shutter speed and raise ISO to match brightness, fewer photons arrive so photon <b>shot noise</b> worsens. The ruler shows usable <b>dynamic range</b> (in stops) between the noisy shadow <b>noise floor</b> and bright highlight <b>clipping</b>.</div>',
         '</div>'
       ].join('\n');
 
@@ -322,10 +322,10 @@
           '<span>floor <b>' + floor.toFixed(1) + ' st</b></span>';
 
         noteEl.innerHTML = mid > 1
-          ? '<span class="badge warn">mid-gray clips at this gain</span> Lower the shutter to bring the image back into range.'
+          ? '<span class="badge warn">18% middle gray clips at this gain</span> Even neutral gray hits the white ceiling. Reduce ISO or speed up the shutter to keep tones inside the sensor range.'
           : (isoValue > 100 && shutterStops < 0
-            ? 'You have traded light for gain: the brightness is back, the noise is not.'
-            : (isoValue === 100 ? 'Base ISO: the most light per photosite.' : 'Gain is up; the image is brighter and the clip point has moved down.'));
+            ? 'You traded real light (shutter stops) for electronic ISO gain: brightness returned, but fewer photons hit the sensor so the shadow noise floor stayed elevated.'
+            : (isoValue === 100 ? 'Base ISO (1× native gain): captures the cleanest shadows and maximum highlight headroom per photosite.' : 'Electronic gain is raised: the preview brightens, while bright-end highlight headroom above middle gray compresses and clips sooner.'));
 
         drawRuler(clip, floor, dr, isoValue, shutterStops);
         isoVal.textContent = String(isoValue);
