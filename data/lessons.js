@@ -345,9 +345,9 @@
           check: { q: 'If two spaces share the exact same R/G/B primaries, can they still yield different colors if one uses D65 white and the other uses D60?', a: 'Yes. Different white points change the scaling of the primaries and require chromatic adaptation to match visually.' }
         },
         {
-          tag: 'Math', title: 'AP0 (archival) vs. AP1 (working)',
-          body: 'ACES defines two different primary sets for two different jobs. AP0 (used by ACES2065-1 EXR files) stretches outside the human horseshoe so it can store every conceivable real color without negative numbers—great for long-term archiving.\n\nAP1 (used by ACEScg and ACEScct) pulls the corners closer to real wavelengths so color math, glows, and grading behave predictably while still beating DCI-P3 and Rec.709 in reach.',
-          check: { q: 'Which ACES gamut belongs in archival deliveries, and which belongs in compositing/rendering?', a: 'AP0 (ACES2065-1) is for archival exchange; AP1 (ACEScg) is for rendering, compositing, and grading math.' }
+          tag: 'Math', title: 'AP0 (plate exchange & archive) vs. AP1 (working math)',
+          body: 'In real feature film and VFX shows, almost every EXR folder coming from and going back to the DI color house is ACES2065-1 (AP0)—that is the official SMPTE interchange and archival standard. AP0 stretches outside the visible horseshoe so it can store any cinema camera color (ARRI, RED, Sony) on disk with zero negative numbers or gamut clipping.\n\nInside 3D lighting and compositing, however, apps usually read AP0 plates in as ACES2065-1, automatically work in ACEScg (AP1), and write back out as ACES2065-1 (AP0). Why? AP0’s green (0.0, 1.0) and blue (0.0001, −0.077) are extreme imaginary corners far outside real colors, making 3D shaders, RGB lights, saturation, and grading wheels act unnaturally—whereas AP1 hugs real primaries closely so color math behaves cleanly. (Some pure 2D VFX shows still stay in ACES2065-1 end-to-end to avoid extra conversions when client specs require it.)',
+          check: { q: 'Why are studio VFX EXR plates often delivered in ACES2065-1 (AP0), while 3D rendering and comp work inside ACEScg (AP1)?', a: 'ACES2065-1 (AP0) is the universal, zero-clipping exchange and archive file format between DI and VFX; ACEScg (AP1) is used internally for 3D rendering, shaders, compositing, and grading before writing back out to ACES2065-1.' }
         },
         {
           tag: 'Failure mode', title: 'Gamut mapping: clipping vs. hue-preserving desaturation',
