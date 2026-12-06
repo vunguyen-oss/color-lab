@@ -85,6 +85,7 @@
         '  </div>',
         '  <div class="lut-steps-4" id="lut-stages"></div>',
         '  <div class="lut-cube-box" id="lut-file"></div>',
+        '  <div id="lut-glossary"></div>',
         '</div>'
       ].join('\n');
 
@@ -322,15 +323,29 @@
           ctx.fillText('Dashed = identity · Solid = warped 3D R×G slice @ B=' + blueSlice.toFixed(2), bx, CH - 12);
         }
 
-        // Axis ticks
+        // Axis titles & probe status tag inside Canvas 2
+        ctx.fillStyle = res.clipped ? '#ff6b6b' : '#ffb454';
+        ctx.font = 'bold 10px "Cascadia Code", Consolas, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(res.clipped ? 'Probe: CLIPPED at 1.0 wall!' : 'Probe IN→OUT inside [0..1]', bx + 6, by + 13);
+
         ctx.fillStyle = '#5c6f80';
         ctx.font = '9.5px "Cascadia Code", Consolas, monospace';
         ctx.textAlign = 'left';
         ctx.fillText('0.0', bx, by + bh + 13);
+        ctx.textAlign = 'center';
+        ctx.fillText(spec.dim === 1 ? 'LUT INPUT [0..1]' : 'RED AXIS [0..1]', bx + bw / 2, by + bh + 13);
         ctx.textAlign = 'right';
         ctx.fillText('1.0', bx + bw, by + bh + 13);
         ctx.fillText('1.0', bx - 6, by + 9);
         ctx.fillText('0.0', bx - 6, by + bh);
+
+        ctx.save();
+        ctx.translate(14, by + bh / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.fillText(spec.dim === 1 ? 'LUT OUT [0..1]' : 'GREEN AXIS [0..1]', 0, 0);
+        ctx.restore();
       }
 
       function renderHonestAndTrace() {
@@ -493,6 +508,13 @@
         renderHonestAndTrace();
         renderCubeViz();
       });
+
+      view.querySelector('#lut-glossary').innerHTML = CL.ui.glossary([
+        { term: 'DOMAIN [0.0 .. 1.0] Box', color: '#4cc2ff', desc: 'Every .cube LUT only stores values from 0.0 to 1.0; anything outside needs a Log Shaper first.' },
+        { term: 'Dashed Grid / Identity', color: '#8fa2b3', dash: true, desc: 'Untouched neutral grid (output equals input). Farther warp = stronger creative color twist.' },
+        { term: 'Probe Dot & Vector', color: '#ffb454', desc: 'Shows exactly where the active test pixel enters the box and bends (or hits the red >1.0 Clip Wall).' },
+        { term: 'Red Overflow Wall (> 1.0)', color: '#ff6b6b', desc: 'Values above DOMAIN_MAX 1.0 slam here and lose all highlight detail unless wrapped in ACEScct log.' }
+      ], 'Reading the .cube graph & lattice');
 
       view.querySelector('#lut-reset').addEventListener('click', function () {
         presetId = 'lmt_show';

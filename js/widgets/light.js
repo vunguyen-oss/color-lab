@@ -63,6 +63,7 @@
         '    <div class="spd-main">',
         '      <div class="canvas-wrap"><canvas id="spd-plot"></canvas></div>',
         '      <div class="spd-hint">Drag the three peak handles left/right (wavelength in nm) or up/down (brightness). The white curve is the combined Spectral Power Distribution (SPD); click "Solve metamer" to generate a completely different spiky spectrum that looks identical to human eyes.</div>',
+        '      <div id="spd-glossary"></div>',
         '    </div>',
         '    <div class="spd-side">',
         '      <div class="swatch-card">',
@@ -154,9 +155,17 @@
         peaks.forEach(function (p) {
           plot.dot(p.mu, p.amp, { color: p.color, r: 6, ring: 'rgba(8,12,16,0.95)' });
         });
+        plot.label('Visible human eye range: 380–780 nm', plot.opts.margin.l + plot.plotW - 8, plot.opts.margin.t + 10,
+          { align: 'right', color: 'rgba(143,162,179,0.75)' });
 
         plot.border();
       }
+
+      view.querySelector('#spd-glossary').innerHTML = CL.ui.glossary([
+        { term: 'Combined SPD (White)', color: '#f2f7fb', desc: 'Sum of all three bands at every wavelength; total physical energy entering the camera lens or eye.' },
+        { term: 'R / G / B Handles', color: '#4cc2ff', desc: 'Draggable Gaussian peaks sliding left/right across wavelength (nm) and up/down for emission power.' },
+        { term: 'Metamer Match (Dashed)', color: '#e9f1f8', dash: true, desc: 'Appears only after clicking Solve Metamer: completely different spikes producing identical CIE XYZ color.' }
+      ], 'Reading the spectrum plot');
 
       function scheduleDraw() {
         if (dirty) return;

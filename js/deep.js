@@ -481,16 +481,17 @@
     ctx.strokeStyle = COL.line;
     ctx.strokeRect(L + 0.5, T + 0.5, R - L, B - T);
     ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.strokeStyle = hexA(COL.red, 0.5);
     ctx.beginPath();
     ctx.moveTo(L, Y(1));
     ctx.lineTo(R, Y(1));
     ctx.stroke();
     ctx.setLineDash([]);
-    axisLabel(ctx, '1.0', R - 24, Y(1) - 6, COL.faint);
+    axisLabel(ctx, '1.0 clip ceiling', R - 102, Y(1) - 6, hexA(COL.red, 0.85));
 
     var identity = [[X(0), Y(0)], [X(1), Y(1)]];
     polyline(ctx, identity, 'rgba(255,255,255,0.25)', 1.2, [4, 4]);
+    axisLabel(ctx, 'y = x (identity)', X(0.70), Y(0.64), COL.faint);
 
     function sample(fn, max) {
       var pts = [];
@@ -503,41 +504,50 @@
       return pts;
     }
 
-    polyline(ctx, sample(function (v) { return v * gp.slope; }, 1.2), COL.amber, 1.6);
-    polyline(ctx, sample(function (v) { return v + gp.offset; }, 1.2), COL.blue, 1.6);
-    polyline(ctx, sample(function (v) { return Math.pow(v, gp.power); }, 1.2), COL.purple, 1.6);
+    polyline(ctx, sample(function (v) { return v * gp.slope; }, 1.2), COL.amber, 1.7);
+    polyline(ctx, sample(function (v) { return v + gp.offset; }, 1.2), COL.blue, 1.7);
+    polyline(ctx, sample(function (v) { return Math.pow(v, gp.power); }, 1.2), COL.purple, 1.7);
     polyline(ctx, sample(function (v) {
       return Math.pow(v * gp.slope + gp.offset, gp.power);
-    }, 1.2), COL.green, 2.6);
+    }, 1.2), COL.green, 2.7);
 
-    var lx = 596;
-    text(ctx, 'One pixel, in order', lx, 112, COL.ink, 'bold 12px monospace');
+    var lx = 590;
+    text(ctx, 'Curve legend · 1 pixel step-by-step', lx, 112, COL.ink, 'bold 12px monospace');
     var vin = 0.4;
     var steps = [
       ['input', vin, COL.faint],
       ['× slope', vin * gp.slope, COL.amber],
       ['+ offset', vin * gp.slope + gp.offset, COL.blue],
-      ['^ power', Math.pow(vin * gp.slope + gp.offset, gp.power), COL.green]
+      ['^ power', Math.pow(vin * gp.slope + gp.offset, gp.power), COL.purple],
+      ['full CDL', Math.pow(vin * gp.slope + gp.offset, gp.power), COL.green]
     ];
     steps.forEach(function (st, i) {
-      var y = 140 + i * 30;
-      text(ctx, st[0], lx, y + 4, COL.muted, '11px monospace');
-      text(ctx, st[1].toFixed(3), lx + 62, y + 4, st[2], '11px monospace');
-      ctx.fillStyle = hexA(st[2], 0.28);
-      ctx.fillRect(lx + 112, y - 6, Math.min(1, st[1]) * 110, 9);
+      var y = 138 + i * 26;
+      ctx.fillStyle = st[2];
+      ctx.fillRect(lx, y - 4, 8, 8);
+      text(ctx, st[0], lx + 14, y + 4, COL.muted, '11px monospace');
+      text(ctx, st[1].toFixed(3), lx + 80, y + 4, st[2], '11px monospace');
+      ctx.fillStyle = hexA(st[2], 0.30);
+      ctx.fillRect(lx + 130, y - 5, Math.min(1, st[1]) * 110, 9);
     });
-    text(ctx, 'Order matters: offset before', lx, 280, COL.faint, '10px monospace');
-    text(ctx, 'power is not the same as after.', lx, 294, COL.faint, '10px monospace');
-    text(ctx, 'slope ' + gp.slope + '  offset ' + gp.offset + '  power ' + gp.power, lx, 318, COL.faint, '10px monospace');
+    text(ctx, 'Order matters: offset inside', lx, 286, COL.faint, '10.5px monospace');
+    text(ctx, 'power behaves very differently.', lx, 300, COL.faint, '10.5px monospace');
+    text(ctx, 'slope ' + gp.slope + ' · offset ' + gp.offset + ' · power ' + gp.power, lx, 322, COL.faint, '10px monospace');
   };
 
   // 5. The RRT curve
   FIGS.hill = function (ctx, W, H) {
     var C = CL.color;
-    frame(ctx, W, H, 'The RRT: toe, shoulder, and 18% gray');
+    frame(ctx, W, H, 'The RRT S-curve: Toe, 18% Gray, 1.0 Ref & Shoulder');
     var L = 72, R = 560, T = 96, B = 306;
     var X = function (s) { return L + (s + 8) / 12 * (R - L); };
     var Y = function (v) { return B - v * (B - T); };
+
+    // Shaded Toe (-8..-4.2) and Shoulder (0..+4) bands
+    ctx.fillStyle = hexA(COL.purple, 0.08);
+    ctx.fillRect(X(-8), T, X(-4.2) - X(-8), B - T);
+    ctx.fillStyle = hexA(COL.amber, 0.08);
+    ctx.fillRect(X(0), T, X(4) - X(0), B - T);
 
     ctx.strokeStyle = COL.grid;
     for (var s = -8; s <= 4; s += 2) {
@@ -556,42 +566,70 @@
     });
     ctx.strokeStyle = COL.line;
     ctx.strokeRect(L + 0.5, T + 0.5, R - L, B - T);
-    axisLabel(ctx, 'scene stops · 0 = 1.0', L, B + 38, COL.muted);
-    axisLabel(ctx, 'display value', L, T - 12, COL.muted);
+    axisLabel(ctx, 'scene stops · 0 = 1.0 diffuse white', L, B + 38, COL.muted);
+    axisLabel(ctx, 'display signal (0–1)', L, T - 12, COL.muted);
 
+    // Linear clip comparison (dashed red)
+    var clipPts = [];
+    for (var kc = 0; kc <= 180; kc++) {
+      var stc = -8 + kc / 180 * 12;
+      clipPts.push([X(stc), Y(Math.min(1, Math.pow(2, stc)))]);
+    }
+    polyline(ctx, clipPts, hexA(COL.red, 0.75), 1.6, [5, 4]);
+
+    // Smooth ACES RRT curve
     var curve = [];
     for (var k = 0; k <= 240; k++) {
       var st = -8 + k / 240 * 12;
       var v = Math.pow(2, st);
       curve.push([X(st), Y(C.hill.fit([v, v, v])[0])]);
     }
-    polyline(ctx, curve, COL.blue, 2.6);
+    polyline(ctx, curve, COL.blue, 2.8);
 
+    // Landmarks: 18% gray & 1.0 diffuse white
     var g = Math.log2(0.18);
-    ctx.strokeStyle = COL.amber;
+    var y18 = C.hill.fit([0.18, 0.18, 0.18])[0];
+    var y1 = C.hill.fit([1, 1, 1])[0];
+
+    ctx.strokeStyle = hexA(COL.amber, 0.65);
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(X(g), B);
-    ctx.lineTo(X(g), Y(C.hill.fit([0.18, 0.18, 0.18])[0]));
-    ctx.lineTo(L, Y(C.hill.fit([0.18, 0.18, 0.18])[0]));
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(X(g), Y(C.hill.fit([0.18, 0.18, 0.18])[0]), 4, 0, Math.PI * 2);
-    ctx.fillStyle = COL.amber;
-    ctx.fill();
-    text(ctx, '18% gray', X(g) + 8, Y(C.hill.fit([0.18, 0.18, 0.18])[0]) - 10, COL.amber, '11px monospace');
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(X(g), B); ctx.lineTo(X(g), Y(y18)); ctx.lineTo(L, Y(y18)); ctx.stroke();
+    ctx.strokeStyle = hexA(COL.green, 0.65);
+    ctx.beginPath(); ctx.moveTo(X(0), B); ctx.lineTo(X(0), Y(y1)); ctx.lineTo(L, Y(y1)); ctx.stroke();
+    ctx.setLineDash([]);
 
-    text(ctx, 'toe', X(-7.4), Y(0.045), COL.faint, '11px monospace');
-    text(ctx, 'shoulder', X(1.2), Y(0.985), COL.faint, '11px monospace');
+    ctx.beginPath(); ctx.arc(X(g), Y(y18), 4.2, 0, Math.PI * 2); ctx.fillStyle = COL.amber; ctx.fill();
+    ctx.beginPath(); ctx.arc(X(0), Y(y1), 4.2, 0, Math.PI * 2); ctx.fillStyle = COL.green; ctx.fill();
 
-    var lx = 596;
-    text(ctx, 'Same curve, every colour:', lx, 116, COL.ink, 'bold 12px monospace');
-    text(ctx, 'one scalar function applied', lx, 134, COL.muted, '11px monospace');
-    text(ctx, 'to three channels.', lx, 150, COL.muted, '11px monospace');
-    text(ctx, 'Below 1.0 it is roughly', lx, 190, COL.faint, '11px monospace');
-    text(ctx, 'linear; above it rolls off.', lx, 206, COL.faint, '11px monospace');
-    text(ctx, 'The ODT comes after this —', lx, 246, COL.faint, '11px monospace');
-    text(ctx, 'gamut and peak nits.', lx, 262, COL.faint, '11px monospace');
+    // Headroom bracket at 0 stops (0.62 -> 1.00)
+    ctx.strokeStyle = COL.green;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(X(0) + 10, Y(1)); ctx.lineTo(X(0) + 10, Y(y1)); ctx.stroke();
+    text(ctx, '18% (' + y18.toFixed(2) + ')', X(g) + 8, Y(y18) + 14, COL.amber, '11px monospace');
+    text(ctx, '1.0 white (' + y1.toFixed(2) + ' lin)', X(0) - 134, Y(y1) - 8, COL.green, '11px monospace');
+
+    text(ctx, 'TOE', X(-7.6), T + 16, COL.purple, 'bold 11px monospace');
+    text(ctx, 'SHOULDER (>1.0)', X(0.35), B - 12, COL.amber, 'bold 11px monospace');
+    text(ctx, 'linear clip', X(0.45), Y(0.94), hexA(COL.red, 0.9), '10.5px monospace');
+
+    // Glossary legend on the right (586..880)
+    var lx = 588;
+    text(ctx, 'Anatomy of the RRT Curve', lx, 108, COL.ink, 'bold 12px monospace');
+    var terms = [
+      { col: COL.purple, name: 'Toe (blacks)', line: 'Bottom bend shaping deep shadow snap' },
+      { col: COL.amber, name: '18% Gray anchor', line: 'Middle gray (-2.5 st) held stable' },
+      { col: COL.green, name: '1.0 White → 0.62 lin', line: 'Squeezed below 1.0 (~0.81 sRGB) for highlights' },
+      { col: COL.blue, name: 'Shoulder (HDR roll)', line: 'Flattens +1..+8 st softly toward 1.0' },
+      { col: COL.red, name: 'Linear Clip (dash)', line: 'Chops >1.0 highlights flat white' }
+    ];
+    terms.forEach(function (t, i) {
+      var ty = 136 + i * 38;
+      ctx.fillStyle = t.col;
+      ctx.fillRect(lx, ty - 7, 8, 8);
+      text(ctx, t.name, lx + 14, ty, COL.ink, 'bold 11px monospace');
+      text(ctx, t.line, lx + 14, ty + 15, COL.muted, '10px monospace');
+    });
   };
 
   // 6. Bayer mosaic

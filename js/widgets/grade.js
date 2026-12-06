@@ -46,6 +46,7 @@
         '    <div class="grade-curve-wrap">',
         '      <div class="panel-subtitle">CDL (Color Decision List) controls · Slope, Offset, Power</div>',
         '      <div class="canvas-wrap"><canvas id="grade-curve"></canvas></div>',
+        '      <div id="grade-glossary"></div>',
         '    </div>',
         '    <div class="grade-note">',
         '      <p><b>Slope</b> scales brightness linearly (like exposure), <b>Offset</b> shifts values up or down, and <b>Power</b> bends midtones (like gamma). In logarithmic <b>ACEScct</b> (color-grading space), Offset lifts shadows smoothly and Power reshapes contrast without breaking highlights. In <b>display-linear</b> after the <b>RRT</b> (Reference Rendering Transform), those same numbers push an already tone-mapped image—turning Offset into milky haze and Power into harsh highlight clipping.</p>',
@@ -77,7 +78,7 @@
       var aStats = view.querySelector('#grade-a-stats');
       var bStats = view.querySelector('#grade-b-stats');
       var curveCanvas = view.querySelector('#grade-curve');
-      var curvePlot = new CL.Plot(curveCanvas, { aspect: 0.34, margin: { l: 54, r: 18, t: 16, b: 42 } });
+      var curvePlot = new CL.Plot(curveCanvas, { aspect: 0.42, margin: { l: 54, r: 18, t: 22, b: 42 } });
 
       var scene = CL.scenes.ocio(W, H);
       var slope = 1.12;
@@ -147,10 +148,17 @@
           yTicks: [0, 0.25, 0.5, 0.75, 1],
           xFormat: function (v) { return v > 0 ? '+' + v : String(v); },
           yFormat: function (v) { return v.toFixed(2); },
-          xLabel: 'scene luminance (stops relative to 1.0)',
-          yLabel: 'display-linear output'
+          xLabel: 'scene stops (0 = 1.0 ref white)',
+          yLabel: 'display signal'
         });
-        p.vline(Math.log2(0.18), { color: 'rgba(230,237,243,0.28)', dash: [3, 3], label: '18%' });
+        p.band(-8, -4.2, { color: 'rgba(199,146,234,0.05)', label: 'TOE', labelColor: 'rgba(199,146,234,0.75)', align: 'left' });
+        p.band(0, 5, { color: 'rgba(255,180,84,0.06)', label: 'SHOULDER HEADROOM', labelColor: 'rgba(255,180,84,0.85)', align: 'right', bottom: true });
+        p.hline(1, { color: 'rgba(255,107,107,0.45)', dash: [3, 4] });
+        if (p.plotW >= 360) {
+          p.label('1.0 clip wall', p.opts.margin.l + p.plotW - 6, p.yToPx(1) + 9, { align: 'right', color: 'rgba(255,107,107,0.82)' });
+        }
+        p.vline(Math.log2(0.18), { color: 'rgba(230,237,243,0.30)', dash: [3, 3], label: '18%' });
+        p.vline(0, { color: 'rgba(87,217,163,0.28)', dash: [3, 3], label: '1.0', labelColor: 'rgba(87,217,163,0.85)' });
 
         var aPts = [];
         var bPts = [];
@@ -166,14 +174,29 @@
           aPts.push([lg, dispA[1]]);
           bPts.push([lg, dispB[1]]);
         }
-        p.line(aPts, { color: '#4cc2ff', width: 2.2 });
-        p.line(bPts, { color: '#ffb454', width: 2.2 });
+        p.line(aPts, { color: '#4cc2ff', width: 2.3 });
+        p.line(bPts, { color: '#ffb454', width: 2.3 });
+
+        var shS = Math.pow(2, 2.5);
+        var shCct = C.tf.acescct.encode(shS);
+        var shG = C.cdl([shCct, shCct, shCct], slope, offset, power, sat);
+        var shA = C.toneMap([C.tf.acescct.decode(shG[0]), C.tf.acescct.decode(shG[1]), C.tf.acescct.decode(shG[2])], 'aces')[1];
+        var shB = C.cdl(C.toneMap([shS, shS, shS], 'aces'), slope, offset, power, sat)[1];
+        p.pointCallout(2.5, Math.min(1, shA), 'ACEScct: ' + shA.toFixed(2), { color: '#4cc2ff', dx: -8, dy: 24 });
+        if (shB >= 0.995) {
+          p.pointCallout(2.5, 1.0, 'Post-RRT CLIPS!', { color: '#ff6b6b', dx: -112, dy: 12 });
+        } else {
+          p.pointCallout(2.5, Math.max(0, shB), 'Post-RRT: ' + shB.toFixed(2), { color: '#ffb454', dx: -105, dy: 20 });
+        }
         p.border();
-        p.label('ACEScct → CDL → view', p.opts.margin.l + 10, p.opts.margin.t + 10,
-          { color: '#4cc2ff' });
-        p.label('view → CDL', p.opts.margin.l + 10, p.opts.margin.t + 24,
-          { color: '#ffb454' });
       }
+
+      view.querySelector('#grade-glossary').innerHTML = CL.ui.glossary([
+        { term: 'ACEScct → CDL → View', color: '#4cc2ff', desc: 'Blue curve: grading upstream in Log before RRT keeps +1..+5 stop highlights smoothly rolled inside the shoulder.' },
+        { term: 'View → CDL (after RRT)', color: '#ffb454', desc: 'Amber curve: grading already-rendered display values pushes Offset into flat shadow haze and clips highlights past 1.0.' },
+        { term: '18% Gray & 1.0 White', color: '#57d9a3', dash: true, desc: 'Vertical markers at mid-gray (-2.5 st) and diffuse white (0 st) so you see shadows lift vs. highlights clip.' },
+        { term: 'Clip Ceiling (y = 1.0)', color: '#ff6b6b', dash: true, desc: 'Display top wall; anything pushed above 1.0 flat-lines permanently.' }
+      ], 'Curve legend & grading landmarks');
 
       function updateValues() {
         slopeVal.textContent = slope.toFixed(2);

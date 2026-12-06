@@ -64,6 +64,7 @@
         '      <div class="panel-subtitle">Tone-mapping curves vs. scene brightness histogram</div>',
         '      <div class="canvas-wrap"><canvas id="tm-curve"></canvas></div>',
         '      <div class="tm-legend" id="tm-legend"></div>',
+        '      <div id="tm-glossary"></div>',
         '    </div>',
         '    <div class="tm-hue">',
         '      <div class="panel-subtitle">Bright primary hue shift (HSV Δh)</div>',
@@ -92,7 +93,7 @@
       var legendEl = view.querySelector('#tm-legend');
       var hueEl = view.querySelector('#tm-hue');
       var curveCanvas = view.querySelector('#tm-curve');
-      var curvePlot = new CL.Plot(curveCanvas, { aspect: 0.34, margin: { l: 54, r: 18, t: 16, b: 42 } });
+      var curvePlot = new CL.Plot(curveCanvas, { aspect: 0.42, margin: { l: 54, r: 18, t: 22, b: 42 } });
 
       var scene = CL.scenes.hdr(W, H);
       var opA = 'aces';
@@ -160,9 +161,13 @@
           yTicks: [0, 0.25, 0.5, 0.75, 1],
           xFormat: function (v) { return v > 0 ? '+' + v : String(v); },
           yFormat: function (v) { return v.toFixed(2); },
-          xLabel: 'scene luminance (stops relative to 1.0 diffuse white)',
-          yLabel: 'display-linear signal (0 = black, 1 = screen max)'
+          xLabel: 'scene stops (0 = 1.0 diffuse white)',
+          yLabel: 'display signal'
         });
+
+        // Zones: Toe (deep shadows) and Shoulder (HDR highlight compression)
+        p.band(-8, -4.2, { color: 'rgba(199,146,234,0.06)', label: 'TOE', labelColor: 'rgba(199,146,234,0.75)', align: 'left' });
+        p.band(0, 8, { color: 'rgba(255,180,84,0.06)', label: 'SHOULDER (>1.0)', labelColor: 'rgba(255,180,84,0.85)', align: 'right', bottom: true });
 
         // Histogram, shifted by exposure.
         var ctx2 = p.ctx;
@@ -184,8 +189,13 @@
         }
         ctx2.restore();
 
-        // 18% gray marker
-        p.vline(Math.log2(0.18), { color: 'rgba(230,237,243,0.28)', dash: [3, 3], label: '18%' });
+        // Screen ceiling & scene landmarks
+        p.hline(1, { color: 'rgba(255,107,107,0.45)', dash: [3, 4] });
+        if (p.plotW >= 360) {
+          p.label('1.0 max clip', m.l + p.plotW - 6, p.yToPx(1) + 9, { align: 'right', color: 'rgba(255,107,107,0.82)' });
+        }
+        p.vline(Math.log2(0.18), { color: 'rgba(230,237,243,0.30)', dash: [3, 3], label: '18%' });
+        p.vline(0, { color: 'rgba(87,217,163,0.32)', dash: [3, 3], label: '1.0', labelColor: 'rgba(87,217,163,0.85)' });
 
         // Curves
         OPS.forEach(function (op) {
@@ -203,6 +213,18 @@
             alpha: active ? 1 : 0.4
           });
         });
+
+        // Annotated landmarks directly on Curve A
+        var aSpec = currentOp(opA);
+        var x18 = Math.log2(0.18);
+        var y18 = C.toneMap([0.18, 0.18, 0.18], opA)[1];
+        var y1 = C.toneMap([1, 1, 1], opA)[1];
+        var v4 = Math.pow(2, 4);
+        var y4 = C.toneMap([v4, v4, v4], opA)[1];
+        p.pointCallout(x18, y18, 'A 18%→' + y18.toFixed(2), { color: aSpec.color, dx: -16, dy: -16 });
+        p.pointCallout(0, y1, '1.0→' + y1.toFixed(2), { color: '#57d9a3', dx: 8, dy: 14 });
+        p.pointCallout(4, y4, opA === 'clip' ? 'CLIP = 1.0' : '+4st→' + y4.toFixed(2),
+          { color: opA === 'clip' ? '#ff6b6b' : '#ffb454', dx: -68, dy: 20 });
         p.border();
       }
 
@@ -213,6 +235,15 @@
             op.label + (active ? '<b>' + active + '</b>' : '') + '</span>';
         }).join('');
       }
+
+      view.querySelector('#tm-glossary').innerHTML = CL.ui.glossary([
+        { term: 'Toe (−8 to −4 st)', color: '#c792ea', desc: 'Lower bend near zero black; shapes shadow depth instead of letting darks go flat.' },
+        { term: '18% Gray (−2.5 st)', color: '#e9f1f8', dash: true, desc: 'Anchored midtone card (0.18 scene → ~0.11 display-linear / ~0.36 sRGB) keeping exposure natural.' },
+        { term: '1.0 White (0 stops)', color: '#57d9a3', dash: true, desc: 'Diffuse white paper (1.0) maps to ~0.62 display-linear (~0.81 after sRGB encode), leaving upper headroom.' },
+        { term: 'Shoulder (0 to +8 st)', color: '#ffb454', desc: 'Top flattening bend that squeezes blinding +1..+8 stops smoothly toward 1.0 instead of clipping.' },
+        { term: 'Clip Ceiling (y = 1.0)', color: '#ff6b6b', dash: true, desc: 'Monitor max brightness; Clip slams straight across this roof while filmic curves roll under it.' },
+        { term: 'Scene Histogram', color: '#8fa2b3', desc: 'Faint gray bars showing how many image pixels live at each stop (slides as you drag Exposure).' }
+      ], 'Reading this tone-mapping graph (every term explained)');
 
       function renderHue() {
         var e = Math.pow(2, exposure);

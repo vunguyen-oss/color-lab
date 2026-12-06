@@ -102,6 +102,24 @@
         '  <p>' + esc(content.deeper) + '</p>',
         '</section>'
       ].join('\n');
+    },
+
+    glossary: function (items, title) {
+      if (!items || !items.length) return '';
+      var rows = items.map(function (it) {
+        var dot = it.color
+          ? '<i class="pg-dot' + (it.dash ? ' is-dash' : '') + '" style="' +
+            (it.dash ? 'border-color:' + esc(it.color) : 'background:' + esc(it.color)) + '"></i>'
+          : '';
+        return '<div class="pg-item">' +
+          '<div class="pg-term">' + dot + '<b>' + esc(it.term) + '</b></div>' +
+          '<p>' + esc(it.desc) + '</p>' +
+          '</div>';
+      }).join('');
+      return '<div class="plot-glossary">' +
+        (title ? '<div class="pg-title">' + esc(title) + '</div>' : '') +
+        '<div class="pg-grid">' + rows + '</div>' +
+        '</div>';
     }
   };
 

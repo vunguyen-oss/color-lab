@@ -302,6 +302,77 @@
     ctx.restore();
   };
 
+  Plot.prototype.band = function (x0, x1, opts) {
+    opts = opts || {};
+    var ctx = this.ctx;
+    var m = this.opts.margin;
+    var px0 = Math.max(m.l, Math.min(m.l + this.plotW, this._tx(x0)));
+    var px1 = Math.max(m.l, Math.min(m.l + this.plotW, this._tx(x1)));
+    var left = Math.min(px0, px1);
+    var width = Math.abs(px1 - px0);
+    if (width < 2) return;
+    ctx.save();
+    ctx.fillStyle = opts.color || 'rgba(76,194,255,0.06)';
+    ctx.fillRect(left, m.t, width, this.plotH);
+    if (opts.label) {
+      ctx.font = MONO_SMALL;
+      ctx.fillStyle = opts.labelColor || 'rgba(143,162,179,0.8)';
+      ctx.textAlign = opts.align || 'center';
+      ctx.textBaseline = opts.bottom ? 'bottom' : 'top';
+      var lx = opts.align === 'left' ? left + 6 : opts.align === 'right' ? left + width - 6 : left + width / 2;
+      var ly = opts.bottom ? m.t + this.plotH - 5 : m.t + 5;
+      ctx.fillText(opts.label, lx, ly);
+    }
+    ctx.restore();
+  };
+
+  Plot.prototype.pointCallout = function (x, y, text, opts) {
+    opts = opts || {};
+    var ctx = this.ctx;
+    var m = this.opts.margin;
+    var px = this._tx(x);
+    var py = this._ty(y);
+    if (px < m.l - 1 || px > m.l + this.plotW + 1 || py < m.t - 1 || py > m.t + this.plotH + 1) return;
+    var color = opts.color || '#4cc2ff';
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px, py, opts.r || 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = opts.ring || '#070a0d';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    if (text) {
+      ctx.font = opts.font || MONO_SMALL;
+      var tw = ctx.measureText(text).width;
+      var padX = 5, hBox = 16;
+      var dx = opts.dx != null ? opts.dx : 7;
+      var dy = opts.dy != null ? opts.dy : -10;
+      var tx = px + dx;
+      var ty = py + dy;
+      if (tx + tw + padX * 2 > m.l + this.plotW - 2) tx = px - tw - padX * 2 - Math.abs(dx);
+      if (tx < m.l + 2) tx = m.l + 2;
+      if (ty - hBox / 2 < m.t + 2) ty = py + Math.abs(dy) + 4;
+      if (ty + hBox / 2 > m.t + this.plotH - 2) ty = m.t + this.plotH - hBox / 2 - 2;
+
+      ctx.fillStyle = 'rgba(7,10,13,0.86)';
+      ctx.strokeStyle = opts.border || 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(tx, ty - hBox / 2, tw + padX * 2, hBox);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = opts.textColor || color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, tx + padX, ty + 0.5);
+    }
+    ctx.restore();
+  };
+
   CL.Plot = Plot;
 
   // Convenience: walk a transfer function into plot points.

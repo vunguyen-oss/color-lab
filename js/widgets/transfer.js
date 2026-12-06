@@ -77,6 +77,7 @@
         '      <canvas id="tf-plot"></canvas>',
         '      <div class="plot-tip" id="tf-tip" hidden></div>',
         '    </div>',
+        '    <div id="tf-glossary"></div>',
         '    <div class="probe-row">',
         '      <div class="probe-label">Probe</div>',
         '      <input type="range" id="tf-probe" min="-8" max="5" step="0.05" value="0" aria-label="Probe position in stops from 18% gray">',
@@ -97,6 +98,7 @@
         '        <div class="canvas-wrap"><canvas id="tf-hlg"></canvas></div>',
         '      </div>',
         '    </div>',
+        '    <div id="tf-hdr-glossary"></div>',
         '    <div class="table-wrap" id="tf-hdr-table"></div>',
         '  </div>',
 
@@ -153,6 +155,7 @@
         '      <p class="gamma-explain" id="gm-explain"></p>',
         '    </div>',
         '  </div>',
+        '  <div id="gm-glossary"></div>',
         '  <div class="demo-note">The <b>gamma number</b> (such as <b>2.2</b> or <b>2.4</b>) is simply a power exponent. Cameras/files encode with the inverse power (<code>x ^ (1/2.2) ≈ x ^ 0.455</code>) to push shadow tones up so bits are not wasted; your monitor’s hardware applies the matching positive power (<code>x ^ 2.2</code> or <code>2.4</code>) back down so the image reaches your eyes accurately. Most “gamma bugs” come from running one half twice without the other.</div>',
         '</div>'
       ].join('\n');
@@ -251,8 +254,12 @@
         });
 
         p.hline(1, { color: 'rgba(255,107,107,0.32)', dash: [3, 4] });
-        p.label('clip', p.opts.margin.l + p.plotW - 8, p.yToPx(1) - 8,
-          { align: 'right', color: 'rgba(255,107,107,0.72)' });
+        p.label('clip ceiling (1.0 max)', p.opts.margin.l + p.plotW - 8, p.yToPx(1) + 9,
+          { align: 'right', color: 'rgba(255,107,107,0.82)' });
+        if (mode === 'stops') {
+          p.band(-8, -5.8, { color: 'rgba(255,180,84,0.05)', label: 'LOG LINEAR TOE', labelColor: 'rgba(255,180,84,0.75)', align: 'left' });
+          p.band(stopsAt(1), 5, { color: 'rgba(199,146,234,0.06)', label: 'HDR > 1.0 (sRGB clips)', labelColor: 'rgba(199,146,234,0.8)', align: 'right' });
+        }
 
         var any = false;
         sceneTFs.forEach(function (tf) {
@@ -268,8 +275,10 @@
 
         if (mode === 'stops') {
           p.vline(0, { color: 'rgba(230,237,243,0.30)', dash: [3, 3], label: '18%', labelColor: 'rgba(230,237,243,0.72)' });
-          p.vline(stopsAt(1), { color: 'rgba(230,237,243,0.18)', dash: [3, 3], label: 'scene 1.0' });
+          p.vline(stopsAt(1), { color: 'rgba(87,217,163,0.35)', dash: [3, 3], label: 'scene 1.0', labelColor: 'rgba(87,217,163,0.85)' });
           p.vline(probeStops, { color: '#4cc2ff', width: 1.15, dash: [2, 3] });
+          if (selected.srgb) p.pointCallout(0, C.tf.srgb.encode(0.18), 'sRGB 18%→0.46', { color: '#4cc2ff', dx: -102, dy: -14 });
+          if (selected.logc3) p.pointCallout(0, C.tf.logc3.encode(0.18), 'LogC3 18%→0.39', { color: '#ffb454', dx: 10, dy: 14 });
         } else {
           p.vline(0.18, { color: 'rgba(230,237,243,0.30)', dash: [3, 3], label: '18%' });
           p.vline(1, { color: 'rgba(230,237,243,0.18)', dash: [3, 3], label: '1.0' });
@@ -451,8 +460,10 @@
           pts.push([nits, C.pq.encode(nits / 10000)]);
         }
         p.line(pts, { color: '#ff6b9d', width: 2 });
-        p.vline(100, { color: 'rgba(255,255,255,0.30)', dash: [3, 3], label: '100' });
-        p.vline(1000, { color: 'rgba(255,255,255,0.30)', dash: [3, 3], label: '1k' });
+        p.vline(100, { color: 'rgba(255,255,255,0.30)', dash: [3, 3], label: '100 nit' });
+        p.vline(1000, { color: 'rgba(255,255,255,0.30)', dash: [3, 3], label: '1k nit' });
+        p.pointCallout(100, C.pq.encode(100 / 10000), '100 nit (SDR) = 0.51', { color: '#ff6b9d', dx: 8, dy: 14 });
+        p.pointCallout(1000, C.pq.encode(1000 / 10000), '1,000 nit HDR = 0.75', { color: '#ffb454', dx: -128, dy: -16 });
         p.border();
       }
 
@@ -474,6 +485,8 @@
           xLabel: 'relative scene light (0–1)',
           yLabel: 'HLG signal'
         });
+        p.band(0, 1 / 12, { color: 'rgba(87,217,163,0.08)', label: 'Γ', labelColor: '#57d9a3', bottom: true });
+        p.band(1 / 12, 1, { color: 'rgba(154,208,255,0.04)', label: 'LOG SEGMENT (HDR)', labelColor: 'rgba(154,208,255,0.8)', align: 'right', bottom: true });
         var pts = [];
         for (var i = 0; i <= 400; i++) {
           var x = i / 400;
@@ -482,6 +495,8 @@
         p.line(pts, { color: '#9ad0ff', width: 2 });
         p.vline(1 / 12, { color: 'rgba(255,255,255,0.30)', dash: [3, 3], label: '1/12' });
         p.vline(0.18, { color: 'rgba(255,255,255,0.25)', dash: [3, 3], label: '18%' });
+        p.pointCallout(1 / 12, C.hlg.encode(1 / 12), '1/12 join = 0.50 (SDR)', { color: '#57d9a3', dx: 10, dy: 14 });
+        p.pointCallout(0.18, C.hlg.encode(0.18), '18% = 0.67', { color: '#9ad0ff', dx: 10, dy: -12 });
         p.border();
       }
 
@@ -634,7 +649,7 @@
           p.line(makeCurve(1 / gmVal), { color: '#ffb454', width: 1.3, alpha: 0.45, dash: [4, 3] });
           p.line(makeCurve(gmVal), { color: '#c792ea', width: 1.3, alpha: 0.45, dash: [4, 3] });
           p.line([[0, 0], [1, 1]], { color: '#57d9a3', width: 2.8 });
-          p.dot(0.18, 0.18, { color: '#57d9a3', r: 4.5 });
+          p.pointCallout(0.18, 0.18, 'Round-trip 18%→0.18', { color: '#57d9a3', dx: 10, dy: 14 });
         } else {
           var partner = gmDir === 'encode' ? gmVal : 1 / gmVal;
           var mainExp = gmExp();
@@ -642,10 +657,33 @@
           p.line(makeCurve(partner), { color: 'rgba(233,241,248,0.2)', width: 1.2, dash: [3, 4] });
           p.line(makeCurve(mainExp), { color: col, width: 2.8 });
           var y18 = Math.pow(0.18, mainExp);
-          p.dot(0.18, y18, { color: col, r: 4.5 });
+          var lbl = gmDir === 'encode'
+            ? ('Encode 1/' + gmVal.toFixed(2) + ' → ' + y18.toFixed(2))
+            : ('Decode ^' + gmVal.toFixed(2) + ' → ' + y18.toFixed(2));
+          p.pointCallout(0.18, y18, lbl, { color: col, dx: 10, dy: gmDir === 'encode' ? -14 : 14 });
         }
         p.border();
       }
+
+      view.querySelector('#tf-glossary').innerHTML = CL.ui.glossary([
+        { term: 'Stops (0 = 18% Gray)', color: '#e9f1f8', dash: true, desc: 'Each +1 stop doubles physical light; 0 stops is a mid-gray card (0.18) and +2.47 stops is white (1.0).' },
+        { term: 'Log Linear Toe', color: '#ffb454', desc: 'Straight segment near black (LogC3/ACEScct) preventing negative log math and keeping shadow steps smooth.' },
+        { term: 'HDR > 1.0 Region', color: '#c792ea', desc: 'Above scene 1.0, sRGB/Rec.709 clip past 1.0; Log curves fit +4..+7 stops safely underneath 1.0.' },
+        { term: 'Vertical Probe', color: '#4cc2ff', dash: true, desc: 'Tracks exact encoded float, 8-bit (0–255), and 10-bit (0–1023) integers at any exposure.' }
+      ], 'Reading the transfer curves');
+
+      view.querySelector('#tf-hdr-glossary').innerHTML = CL.ui.glossary([
+        { term: 'PQ (Absolute Nits)', color: '#ff6b9d', desc: 'Locks every code value to physical monitor brightness (0.51 = 100 nits SDR, 0.75 = 1,000 nits, 1.0 = 10,000 nits).' },
+        { term: 'HLG Gamma Toe (0→1/12)', color: '#57d9a3', desc: 'Bottom half uses a square-root power curve so broadcast HLG stays backward-compatible on older SDR TVs.' },
+        { term: 'HLG Log Top (1/12→1.0)', color: '#9ad0ff', desc: 'Switches smoothly above 0.50 into a log curve to carry HDR highlights cleanly without metadata.' }
+      ], 'Reading PQ & HLG HDR curves');
+
+      view.querySelector('#gm-glossary').innerHTML = CL.ui.glossary([
+        { term: 'Encode (x ^ 1/γ)', color: '#ffb454', desc: 'Lifts dark midtones upward (e.g. 0.18 → 0.46) when saving into 8-bit/10-bit files so shadows keep steps.' },
+        { term: 'Decode (x ^ γ)', color: '#c792ea', desc: 'What monitors (or IDT decoders) apply: pushes midtones back down so light reaches your eye linearly.' },
+        { term: 'Round-Trip & Diagonal', color: '#57d9a3', desc: 'Encode × Decode cancels to the diagonal y = x line—meaning linear light in equals linear light out.' },
+        { term: '18% Reference & Partner', color: '#e9f1f8', dash: true, desc: 'Dashed gray marks 0.18 gray and the inverse partner curve so you see both halves symmetry.' }
+      ], 'Gamma curve guide');
 
       function renderGammaAll() {
         var exp = gmExp();
