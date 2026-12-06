@@ -427,7 +427,7 @@
       tryThis: [
         'Pick any <strong>Active file on disk</strong> (such as <strong>ARRI MXF</strong>, <strong>OpenEXR</strong>, <strong>MP4 HDR10</strong>, or <strong>PNG P3</strong>)—both the OCIO Read Node above and the File Metadata Header inspector below stay locked to that same file.',
         'Toggle <strong>Simulate missing / wrong tag</strong> in the File Headers panel and watch OCIO’s Read node fall back to the wrong guess—then manually pick the honest <strong>Input tag (IDT)</strong> in OCIO above to rescue the shot.',
-        'Switch <strong>Working space</strong> between <strong>ACEScg</strong>, <strong>ACES2065-1</strong>, <strong>Linear P3</strong>, and <strong>Linear Rec.709</strong>, and test <strong>ACES 1.0 SDR</strong>, <strong>AgX</strong>, <strong>Filmic Hable</strong>, and <strong>Raw (Bypass)</strong> View transforms.'
+        'Scroll to <strong>Apply in Nuke (Shot Recipes)</strong>, flip between <strong>OCIO v1: aces_1.2</strong> and <strong>OCIO v2: aces_1.3</strong>, and click <strong>PNG Logo</strong> or <strong>Data Pass (Z / Normal)</strong> to load exact Nuke Read/Viewer/Write recipes straight into the live OCIO canvas.'
       ],
       quiz: [
         {

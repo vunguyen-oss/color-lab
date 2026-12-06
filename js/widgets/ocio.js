@@ -24,6 +24,43 @@
     return C.xyzToRgb(xyz60, 'ap1');
   }
 
+  // Exact quadratic inverse of C.hill.aces (ACES 1.x RRT+ODT fit):
+  // maps display white sRGB [1,1,1] back to ~16.29 scene-linear AP1.
+  var HILL_OUTPUT_INV = C.mat3Inv(C.hill.output);
+  var HILL_MAX_Y = 0.990412;
+  function rrtOdtFitInv(y) {
+    var yc = C.clamp(y, -0.00038, HILL_MAX_Y);
+    var A = 1 - 0.983729 * yc;
+    var B = 0.0245786 - 0.432951 * yc;
+    var K = -0.000090537 - 0.238081 * yc;
+    var disc = Math.max(0, B * B - 4 * A * K);
+    return Math.max(0, (-B + Math.sqrt(disc)) / (2 * A));
+  }
+  function invOutputSrgb(code) {
+    var lin = code.map(function (v) { return C.srgb.decode(C.clamp(v, 0, 1)) * HILL_MAX_Y; });
+    return C.mat3Apply(HILL_OUTPUT_INV, lin).map(rrtOdtFitInv);
+  }
+
+  // SMPTE S-2014-003 ACEScc log decode (pure log, no linear toe)
+  var ACESCC_BREAK = (9.72 - 15) / 17.52;
+  function decodeAcescc(y) {
+    return y < ACESCC_BREAK ? 0 : Math.pow(2, y * 17.52 - 9.72);
+  }
+
+  // Academy S-2013-001 ADX10 printing-density film log approximation
+  var ADX_DMIN = Math.pow(10, (95 - 685) * 0.002 / 0.6) * 0.9;
+  function decodeAdx10(code) {
+    var d = code.map(function (v) {
+      var step = C.clamp(v, 0, 1) * 1023;
+      return Math.max(0, Math.pow(10, (step - 685) * 0.002 / 0.6) * 0.9 - ADX_DMIN);
+    });
+    return [
+      Math.max(0, d[0] * 1.05 - d[1] * 0.03),
+      Math.max(0, d[1] * 0.96 + d[2] * 0.02),
+      Math.max(0, d[2] * 0.88 + d[0] * 0.02)
+    ];
+  }
+
   var SOURCES = {
     logc3: {
       label: 'ARRI LogC3 · AWG3 (Cam Log)', short: 'LogC3', gamut: 'AWG3',
@@ -50,6 +87,14 @@
         return code.map(function (v) { return C.tf.acescct.decode(v); });
       }
     },
+    acescc: {
+      label: 'ACEScc · AP1 Log (16-bit trap)', short: 'ACEScc', gamut: 'AP1',
+      decode: function (code) { return code.map(decodeAcescc); }
+    },
+    adx10: {
+      label: 'Input - ADX10 (Film Log trap)', short: 'ADX10', gamut: 'ADX',
+      decode: decodeAdx10
+    },
     acescg: {
       label: 'ACEScg · AP1 linear', short: 'ACEScg', gamut: 'AP1',
       decode: function (code) { return code.slice(); }
@@ -73,10 +118,14 @@
       }
     },
     srgb: {
-      label: 'sRGB · Full 0–255 (Web)', short: 'sRGB', gamut: 'Rec.709',
+      label: 'sRGB · Texture (Utility 0–255)', short: 'sRGB', gamut: 'Rec.709',
       decode: function (code) {
         return C.convert(code.map(function (v) { return C.srgb.decode(v); }), 'rec709', 'ap1');
       }
+    },
+    out_srgb: {
+      label: 'Output - sRGB (Inverse RRT+ODT)', short: 'Out-sRGB', gamut: 'AP1 (Inv)',
+      decode: invOutputSrgb
     },
     srgb_tv: {
       label: 'Rec.709 Video · 16–235 TV', short: '709 TV (16–235)', gamut: 'Rec.709',
@@ -117,7 +166,7 @@
   var CONFIGS = {
     studio: {
       label: 'ACES Studio v2.2.0',
-      sources: ['logc3', 'logc4', 'pq2020', 'acescct', 'acescg', 'ap0', 'lin709', 'linp3', 'srgb_p3', 'srgb', 'srgb_tv', 'rec709_g24', 'raw'],
+      sources: ['logc3', 'logc4', 'pq2020', 'adx10', 'acescct', 'acescc', 'acescg', 'ap0', 'lin709', 'linp3', 'srgb_p3', 'srgb', 'out_srgb', 'srgb_tv', 'rec709_g24', 'raw'],
       working: ['ap1', 'ap0', 'p3', 'rec709'],
       views: ['aces', 'agx', 'hable', 'reinhard', 'clip', 'raw'],
       defaultWorking: 'ap1',
@@ -128,11 +177,11 @@
         color_picking: 'Output - sRGB',
         data: 'Raw / Utility'
       },
-      note: 'Full studio config: includes camera-log & HDR IDTs, ACES spaces, and 6 Display/Views.'
+      note: 'Full studio config: includes camera-log, HDR & film IDTs, Output-sRGB inverse, ACES spaces, and 6 Display/Views.'
     },
     cg: {
       label: 'ACES CG v2.1.0',
-      sources: ['acescct', 'acescg', 'ap0', 'lin709', 'linp3', 'srgb_p3', 'srgb', 'srgb_tv', 'rec709_g24', 'raw'],
+      sources: ['acescct', 'acescc', 'acescg', 'ap0', 'lin709', 'linp3', 'srgb_p3', 'srgb', 'out_srgb', 'srgb_tv', 'rec709_g24', 'raw'],
       working: ['ap1', 'ap0', 'rec709'],
       views: ['aces', 'clip', 'raw'],
       defaultWorking: 'ap1',
@@ -300,6 +349,73 @@
             { key: 'EXIF ColorSpace', ok: '65535 (Uncalibrated · read ICC)', bad: '1 (assumed sRGB)', warn: true, note: 'Flag telling apps whether to trust ICC (65535) or assume sRGB (1).' },
             { key: 'cHRM / gAMA', ok: 'P3 CIE coords + ~2.2', bad: 'none', warn: true, note: 'Lightweight fallback chromaticity/gamma PNG chunks if ICC is absent.' }
           ]
+        },
+        png_logo: {
+          pill: 'PNG Logo (8-bit)',
+          file: 'logo_clean.png',
+          badge: '8-bit sRGB Graphic',
+          truthDesc: 'Flat 8-bit PNG logo with pure white (<code>[1,1,1]</code>) on dark slate + bottom Blur test strip. Compare <b>Texture</b> (rolls white down to ~0.81) vs <b>Output - sRGB</b> (Inverse RRT pushes white to <b>~16.29</b> and blooms blurs!).',
+          trueSource: 'out_srgb',
+          brokenGuess: 'srgb',
+          preferredView: 'aces',
+          displayReferred: true,
+          kind: 'PNG · 8-bit sRGB Graphic / DMP Card',
+          payload: 'Pixel payload: 8-bit display-referred sRGB bytes (pure white = 1.0 / code 255).',
+          okBanner: '<b>Graphic matches display intent (or albedo role).</b> Watch the bottom blur strip carefully when switching Texture vs Output - sRGB.',
+          badBanner: '<b>Display white rolled off by ACES RRT.</b> Reading a finished PNG as Texture leaves white looking light gray (~0.81).',
+          explainOk: 'Utility - sRGB - Texture keeps linear white at 1.0 (safe for 3D diffuse textures and blurs); Output - sRGB inverts RRT to restore white (~16.29 linear).',
+          explainBad: 'Without Inverse RRT, ACES compresses linear 1.0 down to ~0.81 display sRGB—dimming finished logos and UI overlays.',
+          rows: [
+            { key: 'IHDR chunk', ok: '1920 x 1080 · 8-bit RGBA', bad: '1920 x 1080 · 8-bit RGBA', warn: false, note: 'Standard 8-bit integer PNG graphic (no HDR float headroom).' },
+            { key: 'Read role/IDT', ok: 'Output - sRGB or Texture', bad: 'ACEScc (16-bit trap!)', warn: true, note: 'Deliberately choose Texture (safe blurs, dim white) or Output - sRGB (white 1.0, bloom risk).' },
+            { key: 'White linear peak', ok: '16.29 (Inv RRT) / 1.00 (Tex)', bad: '222.86 (if read ACEScc)', warn: true, note: 'Inverse RRT launches 255 white up to ~16.29 in scene-linear AP1.' },
+            { key: 'Comp blur risk', ok: 'Clamp/post-comp if Inv RRT', bad: 'Massive white halo bloom', warn: true, note: 'Blurring 16.29 next to dark 0.02 radiates blinding glow halos.' }
+          ]
+        },
+        data_pass: {
+          pill: 'Data AOV (Z + Normal)',
+          file: 'shot010_AOV_Z_N.exr',
+          badge: 'Raw Non-Color Data',
+          truthDesc: 'Float32 utility pass carrying <b>Z-Depth (0.0→1.0)</b> on left and <b>World Normals (XYZ)</b> on right. Always check <b>raw data</b> / <b>Utility - Raw</b> so gamma & primary matrices leave the numbers untouched.',
+          trueSource: 'raw',
+          brokenGuess: 'srgb',
+          preferredView: 'raw',
+          rawData: true,
+          displayReferred: true,
+          kind: 'OpenEXR · 32-bit Float · Utility AOV (Z / N)',
+          payload: 'Pixel payload: Physical distance (Z) & surface direction vectors (N)—NEVER visible light.',
+          okBanner: '<b>Utility - Raw keeps exact numeric precision.</b> Midpoint Z = 0.500 stays 0.500 and World Normals keep true surface vectors.',
+          badBanner: '<b>Color math corrupted Z-Depth & Normals!</b> Applying sRGB EOTF bends Z = 0.500 to 0.214 and twists Normal vectors off-axis.',
+          explainOk: 'Raw / Utility bypasses transfer curves and matrix swaps so ZDefocus depth planes and relighting normals stay bit-exact.',
+          explainBad: 'Even small gamma curves (^2.2) or AP1↔709 matrices shift focal depth and tilt shading normals in the wrong direction.',
+          rows: [
+            { key: 'Channels', ok: 'depth.Z, N.red/green/blue', bad: 'depth.Z, N.red/green/blue', warn: false, note: 'Non-color coordinates storing geometry distance and orientation.' },
+            { key: 'Read colorspace', ok: 'Utility - Raw (raw data)', bad: 'sRGB / wrong working LUT', warn: true, note: 'Disables all OETF/EOTF and gamut matrix math on input.' },
+            { key: 'Midpoint Z = 0.50', ok: '0.500 (exact)', bad: '0.214 (warped ^2.2!)', warn: true, note: 'Gamma curve bends your ZDefocus focal plane completely out of place.' },
+            { key: 'Viewer process', ok: 'Raw (ACES) to inspect', bad: 'sRGB (ACES) fakes tones', warn: true, note: 'Inspect alpha, depth, and UV ramps under Raw so Viewer hides nothing.' }
+          ]
+        },
+        exr_baked: {
+          pill: 'Broken EXR (Baked ODT)',
+          file: 'shot010_WRONG_baked.exr',
+          badge: 'Double-Baked EXR!',
+          truthDesc: 'Someone exported a VFX EXR with Nuke Write set to <b>Output - sRGB</b> instead of linear <code>ACES2065-1</code> / <code>ACEScg</code>. Now any OCIO pipeline reading it via <code>float files</code> double-tone-maps the shot!',
+          trueSource: 'out_srgb',
+          brokenGuess: 'acescg',
+          preferredView: 'aces',
+          displayReferred: true,
+          kind: 'OpenEXR · MIS-EXPORTED with Baked Output - sRGB',
+          payload: 'Pixel payload: Clip-capped 0–1 display sRGB bytes trapped inside an EXR wrapper!',
+          okBanner: '<b>Rescued display-tone view via Output - sRGB—but HDR > 1.0 was clipped when baked!</b> Re-render from Nuke in linear ACES.',
+          badBanner: '<b>Broken Delivery: Output - sRGB baked into EXR!</b> Reading a baked EXR as linear ACEScg applies ACES RRT+sRGB twice, crushing whites to ~0.81!',
+          explainOk: 'Only QuickTime .mov / MP4 / JPEG review dailies should bake Output - sRGB. Never deliver EXRs with a display transform baked in.',
+          explainBad: 'Two wrongs don’t fix an EXR: double-applying ACES RRT ruins highlight shape, shifts blacks, and breaks downstream DI compositing.',
+          rows: [
+            { key: 'File extension', ok: '.exr (should be linear!)', bad: '.exr (traps float LUT)', warn: true, note: 'EXR files auto-trigger Nuke’s float files role (ACEScg / ACES2065-1).' },
+            { key: 'Write colorspace used', ok: 'ACES - ACES2065-1 / ACEScg', bad: 'Output - sRGB (WRONG!)', warn: true, note: 'Baking Output - sRGB clips scene highlights at 1.0 and burns RRT+gamma into floats.' },
+            { key: 'Downstream Read', ok: 'Matches linear EXR clean', bad: 'Double RRT + double sRGB!', warn: true, note: 'Nuke/Resolve treats the baked pixels as linear light and tone-maps them a second time.' },
+            { key: 'When Output-sRGB OK?', ok: 'Review .mov / .mp4 daily ONLY', bad: 'Never in EXR VFX plates', warn: true, note: 'QuickTime/Frame.io lacks OCIO, so .mov/.mp4 dailies DO need Output - sRGB baked.' }
+          ]
         }
       };
 
@@ -308,54 +424,138 @@
       // Active file pixel payload buffers rebuilt whenever user switches active file format
       var ACTIVE_FILE = new Float32Array(W * H * 3);
       var ACTIVE_REF_BYTES = new Uint8Array(RW * RH * 3);
+      var BLUR_ROW_A = new Float32Array(W * 3);
+      var BLUR_ROW_B = new Float32Array(W * 3);
 
       function encodeFileBuffers(fmt) {
         var maxLog = C.tf.logc3.decode(1);
-        for (var i = 0; i < W * H; i++) {
-          var ap1 = [scene[i * 3], scene[i * 3 + 1], scene[i * 3 + 2]];
-          var c0, c1, c2;
-          if (fmt === 'mxf_arri') {
-            var awg3 = C.awg3.fromAp1(ap1);
-            c0 = C.clamp(C.tf.logc3.encode(C.clamp(awg3[0], 0, maxLog)), 0, 1);
-            c1 = C.clamp(C.tf.logc3.encode(C.clamp(awg3[1], 0, maxLog)), 0, 1);
-            c2 = C.clamp(C.tf.logc3.encode(C.clamp(awg3[2], 0, maxLog)), 0, 1);
-          } else if (fmt === 'exr_aces') {
-            c0 = ap1[0]; c1 = ap1[1]; c2 = ap1[2];
-          } else if (fmt === 'mp4_sdr') {
-            var sdr = C.gamutMapSRGBImage(C.toneMap(ap1, 'aces')).rgb;
-            var toTv = function (v) { return 16 / 255 + C.srgb.encode(C.clamp(v, 0, 1)) * (219 / 255); };
-            c0 = toTv(sdr[0]); c1 = toTv(sdr[1]); c2 = toTv(sdr[2]);
-          } else if (fmt === 'mp4_hdr') {
-            var rec20 = ap1ToRec2020(ap1);
-            c0 = C.clamp(C.tf.pq.encode(C.clamp(rec20[0] * 0.01, 0, 1)), 0, 1);
-            c1 = C.clamp(C.tf.pq.encode(C.clamp(rec20[1] * 0.01, 0, 1)), 0, 1);
-            c2 = C.clamp(C.tf.pq.encode(C.clamp(rec20[2] * 0.01, 0, 1)), 0, 1);
-          } else { // png_icc
-            var baseRec = C.toneMap(ap1, 'aces');
-            var p3Base = C.convert(baseRec, 'rec709', 'p3');
-            var p3Luma = 0.229 * p3Base[0] + 0.692 * p3Base[1] + 0.079 * p3Base[2];
-            c0 = C.srgb.encode(C.clamp(p3Luma + (p3Base[0] - p3Luma) * 1.45, 0, 1));
-            c1 = C.srgb.encode(C.clamp(p3Luma + (p3Base[1] - p3Luma) * 1.45, 0, 1));
-            c2 = C.srgb.encode(C.clamp(p3Luma + (p3Base[2] - p3Luma) * 1.45, 0, 1));
+        for (var y = 0; y < H; y++) {
+          var ny = y / H;
+          for (var x = 0; x < W; x++) {
+            var nx = x / W;
+            var i = y * W + x;
+            var c0, c1, c2;
+            if (fmt === 'png_logo') {
+              // Display-referred 8-bit sRGB logo + brand chips + bottom Blur comparison reticle
+              c0 = 0.10; c1 = 0.12; c2 = 0.15;
+              if (nx > 0.06 && nx < 0.50 && ny > 0.09 && ny < 0.52) {
+                c0 = 0.05; c1 = 0.06; c2 = 0.08;
+                // Geometric white emblem ("CL" circle + bold N mark)
+                var dx = (nx - 0.19) / 0.10;
+                var dy = (ny - 0.305) / 0.16;
+                var rd = Math.hypot(dx, dy);
+                var ring = (rd > 0.54 && rd < 0.92);
+                var barL = nx > 0.31 && nx < 0.35 && ny > 0.17 && ny < 0.44;
+                var barR = nx > 0.42 && nx < 0.46 && ny > 0.17 && ny < 0.44;
+                var diag = Math.abs((nx - 0.33) / 0.11 - (ny - 0.17) / 0.27) < 0.16 && nx > 0.32 && nx < 0.45 && ny > 0.17 && ny < 0.44;
+                if (ring || barL || barR || diag) { c0 = 1.0; c1 = 1.0; c2 = 1.0; }
+              } else if (nx > 0.54 && nx < 0.94 && ny > 0.09 && ny < 0.52) {
+                if (ny < 0.30) {
+                  if (nx < 0.67) { c0 = 1.0; c1 = 1.0; c2 = 1.0; }
+                  else if (nx < 0.80) { c0 = 0.461; c1 = 0.461; c2 = 0.461; }
+                  else { c0 = 0.06; c1 = 0.65; c2 = 1.0; }
+                } else {
+                  if (nx < 0.67) { c0 = 0.98; c1 = 0.14; c2 = 0.10; }
+                  else if (nx < 0.80) { c0 = 1.0; c1 = 0.78; c2 = 0.08; }
+                  else { c0 = 0.22; c1 = 0.82; c2 = 0.48; }
+                }
+              } else if (nx > 0.06 && nx < 0.94 && ny > 0.58 && ny < 0.89) {
+                // Dark blur comparison strip with crisp pure-white thin lines & dots
+                c0 = 0.04; c1 = 0.045; c2 = 0.055;
+                var gx = (nx - 0.08) / 0.84;
+                var dot1 = Math.hypot((nx - 0.18) / 0.032, (ny - 0.735) / 0.075) < 1;
+                var dot2 = Math.hypot((nx - 0.34) / 0.022, (ny - 0.735) / 0.052) < 1;
+                var stripLines = gx > 0.36 && gx < 0.98 && (Math.abs((gx * 16) % 1 - 0.5) < 0.08);
+                if (dot1 || dot2 || stripLines) { c0 = 1.0; c1 = 1.0; c2 = 1.0; }
+              }
+            } else if (fmt === 'data_pass') {
+              // Utility AOV: left Z-depth (0..1), right World Normals (XYZ), bottom Alpha ramp
+              c0 = 0.02; c1 = 0.02; c2 = 0.02;
+              if (nx < 0.48 && ny > 0.08 && ny < 0.76) {
+                var u = C.clamp((nx - 0.04) / 0.42, 0, 1);
+                var sx = (nx - 0.25) / 0.13;
+                var sy = (ny - 0.42) / 0.23;
+                var sd = sx * sx + sy * sy;
+                var zVal = sd < 1 ? 0.15 + 0.35 * (1 - Math.sqrt(1 - sd)) : u;
+                if (Math.abs(u - 0.5) < 0.012 && ny > 0.62) zVal = 0.5;
+                c0 = zVal; c1 = zVal; c2 = zVal;
+              } else if (nx >= 0.52 && ny > 0.08 && ny < 0.76) {
+                var wx = (nx - 0.73) / 0.13;
+                var wy = (0.42 - ny) / 0.23;
+                var r2 = wx * wx + wy * wy;
+                if (r2 < 1) {
+                  var wz = Math.sqrt(1 - r2);
+                  c0 = wx * 0.5 + 0.5;
+                  c1 = wy * 0.5 + 0.5;
+                  c2 = wz * 0.5 + 0.5;
+                } else if (ny > 0.62 && nx > 0.55 && nx < 0.91) {
+                  if (nx < 0.67) { c0 = 1; c1 = 0; c2 = 0; }
+                  else if (nx < 0.79) { c0 = 0; c1 = 1; c2 = 0; }
+                  else { c0 = 0; c1 = 0; c2 = 1; }
+                } else {
+                  c0 = 0.5; c1 = 0.5; c2 = 1.0; // flat surface facing Z-up
+                }
+              } else if (ny >= 0.82 && ny <= 0.92 && nx > 0.05 && nx < 0.95) {
+                var av = (nx - 0.05) / 0.90;
+                c0 = av; c1 = av; c2 = av;
+              }
+            } else {
+              var ap1 = [scene[i * 3], scene[i * 3 + 1], scene[i * 3 + 2]];
+              if (fmt === 'mxf_arri') {
+                var awg3 = C.awg3.fromAp1(ap1);
+                c0 = C.clamp(C.tf.logc3.encode(C.clamp(awg3[0], 0, maxLog)), 0, 1);
+                c1 = C.clamp(C.tf.logc3.encode(C.clamp(awg3[1], 0, maxLog)), 0, 1);
+                c2 = C.clamp(C.tf.logc3.encode(C.clamp(awg3[2], 0, maxLog)), 0, 1);
+              } else if (fmt === 'exr_aces') {
+                c0 = ap1[0]; c1 = ap1[1]; c2 = ap1[2];
+              } else if (fmt === 'mp4_sdr') {
+                var sdr = C.gamutMapSRGBImage(C.toneMap(ap1, 'aces')).rgb;
+                var toTv = function (v) { return 16 / 255 + C.srgb.encode(C.clamp(v, 0, 1)) * (219 / 255); };
+                c0 = toTv(sdr[0]); c1 = toTv(sdr[1]); c2 = toTv(sdr[2]);
+              } else if (fmt === 'mp4_hdr') {
+                var rec20 = ap1ToRec2020(ap1);
+                c0 = C.clamp(C.tf.pq.encode(C.clamp(rec20[0] * 0.01, 0, 1)), 0, 1);
+                c1 = C.clamp(C.tf.pq.encode(C.clamp(rec20[1] * 0.01, 0, 1)), 0, 1);
+                c2 = C.clamp(C.tf.pq.encode(C.clamp(rec20[2] * 0.01, 0, 1)), 0, 1);
+              } else if (fmt === 'exr_baked') {
+                var baked = C.gamutMapSRGBImage(C.toneMap(ap1, 'aces')).rgb;
+                c0 = C.srgb.encode(C.clamp(baked[0], 0, 1));
+                c1 = C.srgb.encode(C.clamp(baked[1], 0, 1));
+                c2 = C.srgb.encode(C.clamp(baked[2], 0, 1));
+              } else { // png_icc
+                var baseRec = C.toneMap(ap1, 'aces');
+                var p3Base = C.convert(baseRec, 'rec709', 'p3');
+                var p3Luma = 0.229 * p3Base[0] + 0.692 * p3Base[1] + 0.079 * p3Base[2];
+                c0 = C.srgb.encode(C.clamp(p3Luma + (p3Base[0] - p3Luma) * 1.45, 0, 1));
+                c1 = C.srgb.encode(C.clamp(p3Luma + (p3Base[1] - p3Luma) * 1.45, 0, 1));
+                c2 = C.srgb.encode(C.clamp(p3Luma + (p3Base[2] - p3Luma) * 1.45, 0, 1));
+              }
+            }
+            ACTIVE_FILE[i * 3] = c0;
+            ACTIVE_FILE[i * 3 + 1] = c1;
+            ACTIVE_FILE[i * 3 + 2] = c2;
           }
-          ACTIVE_FILE[i * 3] = c0;
-          ACTIVE_FILE[i * 3 + 1] = c1;
-          ACTIVE_FILE[i * 3 + 2] = c2;
         }
 
         // Precompute crisp Reference truth for ACTIVE_FILE at RW x RH
         var spec = META_SPECS[fmt];
-        for (var y = 0; y < RH; y++) {
-          for (var x = 0; x < RW; x++) {
-            var p = Math.floor((y / RH) * H) * W + Math.floor((x / RW) * W);
-            var ap1Ref = SOURCES[spec.trueSource].decode([
-              ACTIVE_FILE[p * 3], ACTIVE_FILE[p * 3 + 1], ACTIVE_FILE[p * 3 + 2]
-            ]);
-            var refLin = spec.displayReferred
-              ? C.convert(ap1Ref, 'ap1', 'rec709')
-              : C.toneMap(ap1Ref, 'aces');
-            var bytes = srgbBytes(refLin);
-            var q = y * RW + x;
+        for (var ry = 0; ry < RH; ry++) {
+          for (var rx = 0; rx < RW; rx++) {
+            var p = Math.floor((ry / RH) * H) * W + Math.floor((rx / RW) * W);
+            var rawC = [ACTIVE_FILE[p * 3], ACTIVE_FILE[p * 3 + 1], ACTIVE_FILE[p * 3 + 2]];
+            var bytes;
+            if (spec.rawData) {
+              bytes = rawC.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); });
+            } else if (fmt === 'png_logo' || fmt === 'exr_baked') {
+              bytes = rawC.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); });
+            } else {
+              var ap1Ref = SOURCES[spec.trueSource].decode(rawC);
+              var refLin = spec.displayReferred
+                ? C.convert(ap1Ref, 'ap1', 'rec709')
+                : C.toneMap(ap1Ref, 'aces');
+              bytes = srgbBytes(refLin);
+            }
+            var q = ry * RW + rx;
             ACTIVE_REF_BYTES[q * 3]     = bytes[0];
             ACTIVE_REF_BYTES[q * 3 + 1] = bytes[1];
             ACTIVE_REF_BYTES[q * 3 + 2] = bytes[2];
@@ -429,6 +629,77 @@
         '    </div>',
         '  </div>',
         '  <div class="demo-note">A <b>metadata tag</b> is just a small label attached to the file wrapper (3 CICP integers in MP4, camera header keys in MXF, CIE coordinates in OpenEXR, or an ICC profile in PNG/JPEG). Toggling <b>Simulate missing / wrong tag</b> shows what ordinary video players render—and automatically tests how OCIO above handles an untagged file until you override its Read tag manually.</div>',
+        '</div>',
+        '<div class="demo panel nuke-demo" id="nuke-demo">',
+        '  <div class="demo-head">',
+        '    <div><div class="label">Interactive · Apply in Nuke (Shot Recipes)</div><h2>From Color Lab concepts to real Nuke knobs</h2></div>',
+        '    <div class="demo-controls">',
+        '      <div class="segmented" id="nuke-ver" role="tablist">',
+        '        <button class="seg active" data-ver="v1" role="tab" aria-selected="true">OCIO v1: aces_1.2</button>',
+        '        <button class="seg" data-ver="v2" role="tab" aria-selected="false">OCIO v2: aces_1.3</button>',
+        '      </div>',
+        '    </div>',
+        '  </div>',
+        '  <div class="nuke-recipes" id="nuke-recipes" role="tablist"></div>',
+        '  <div class="nuke-subrow" id="nuke-subrow"></div>',
+        '  <div class="ocio-banner" id="nuke-banner"></div>',
+        '  <div class="nuke-layout">',
+        '    <div class="nuke-checkpoints" id="nuke-checkpoints"></div>',
+        '    <div class="nuke-side">',
+        '      <div class="nuke-side-head">',
+        '        <span class="panel-subtitle">Synced with live OCIO canvas above</span>',
+        '        <button type="button" class="mini-chip on" id="nuke-jump">Jump to top canvas ↑</button>',
+        '      </div>',
+        '      <div class="canvas-wrap"><canvas id="nuke-canvas"></canvas></div>',
+        '      <div class="nuke-probe" id="nuke-probe"></div>',
+        '    </div>',
+        '  </div>',
+        '</div>',
+        '<div class="nuke-refs">',
+        '  <details class="deep-card">',
+        '    <summary><span class="deep-tag tag-set">Nuke Map</span><span class="deep-title">Nuke UI → Color Lab Map (Project Settings, Viewer, OCIOColorSpace)</span><span class="deep-mark"></span></summary>',
+        '    <div class="deep-body">',
+        '      <div class="nuke-ref-grid">',
+        '        <div class="nuke-ref-item">',
+        '          <div class="nuke-ref-k">Project Settings (S) → Color</div>',
+        '          <p><code>working space</code> hosts all linear comp math. <b>ACES 1.2 quirk:</b> Nuke defaults <code>working space</code> to AP0 (<code>ACES - ACES2065-1</code>) while CG EXRs use AP1 (<code>ACES - ACEScg</code>). Most comp pipelines switch or standardize on <b>ACEScg (AP1)</b> for cleaner saturation math (Module 04). Meanwhile, <code>8-bit</code> / <code>16-bit</code> / <code>log</code> / <code>float files</code> are OCIO Role auto-guesses—and the bottom curve list (<code>SLog3</code>, <code>Cineon</code>, <code>sRGB</code>) belongs to Nuke’s legacy 1D LUT engine and is <b>ignored while OCIO is active</b>.</p>',
+        '        </div>',
+        '        <div class="nuke-ref-item">',
+        '          <div class="nuke-ref-k">Viewer Dropdown &amp; IP Button</div>',
+        '          <p>Never changes pixels in your script—it is only your monitor View Transform (RRT + ODT). Pick <code>sRGB (ACES)</code> on desktop monitors, <code>Rec.709 (ACES)</code> on Gamma 2.4 TVs, <code>Raw (ACES)</code> when inspecting Z-depth/Normals/alphas, and <code>Log (ACES)</code> to check lifted shadows or film grain. The <b><code>IP</code> (Input Process)</b> button next to it applies a show LMT/CDL node before the View Transform.</p>',
+        '        </div>',
+        '        <div class="nuke-ref-item">',
+        '          <div class="nuke-ref-k">In-Graph Node Rule</div>',
+        '          <p>Always convert between spaces with <b><code>OCIOColorSpace</code></b> (or <b><code>OCIOCDLTransform</code></b> inside an <code>ACEScct</code> sandwich)—<b>never Nuke’s legacy <code>Colorspace</code> node</b>, which uses older hardcoded tables that disagree with your active <code>.ocio</code> config.</p>',
+        '        </div>',
+        '      </div>',
+        '    </div>',
+        '  </details>',
+        '  <details class="deep-card">',
+        '    <summary><span class="deep-tag tag-fail">Decoder</span><span class="deep-title">ACES Dropdown Prefixes (v1 vs v2), Viewer Suffixes &amp; the Unpremult Halo Trap</span><span class="deep-mark"></span></summary>',
+        '    <div class="deep-body">',
+        '      <div class="nuke-ref-grid">',
+        '        <div class="nuke-ref-item">',
+        '          <div class="nuke-ref-k">v1 (aces_1.2) → v2 (aces_1.3) Names</div>',
+        '          <ul class="deep-list">',
+        '            <li><code>Input - ARRI - V3 LogC (EI800)...</code> → <code>ARRI LogC3 (EI800)</code> (Camera IDTs)</li>',
+        '            <li><code>ACES - ACEScg</code> / <code>ACES2065-1</code> → <code>ACEScg</code> / <code>ACES2065-1</code> (Working &amp; archival EXRs)</li>',
+        '            <li><code>Utility - sRGB - Texture</code> → <code>sRGB - Texture</code> (8-bit color photos, albedos)</li>',
+        '            <li><code>Utility - Raw</code> → <code>Raw</code> (Non-color data passes: Z, N, UV, masks)</li>',
+        '            <li><code>Output - sRGB</code> → <code>sRGB - Display / ACES 1.0 - SDR Video</code> (Baked dailies or inverse ODT graphics)</li>',
+        '          </ul>',
+        '        </div>',
+        '        <div class="nuke-ref-item">',
+        '          <div class="nuke-ref-k">Viewer Suffixes &amp; Edge Halo Trap</div>',
+        '          <ul class="deep-list">',
+        '            <li><code>ST2084 1000/2000/4000 nits</code>: PQ absolute-nit HDR monitors. <code>HLG</code>: Broadcast HDR TV.</li>',
+        '            <li><code>DCDM</code>: XYZ cinema projector. <code>D60 sim.</code>: Simulates cinema D60 warm white on a D65 screen. <code>Limited</code>: Smaller gamut mapped inside a wider container.</li>',
+        '            <li><b>Unpremult + ACEScct (0 → 0.0729) warning:</b> In log <code>ACEScct</code>, true zero black sits at code <code>0.0729</code>, NOT <code>0.0</code>. Running <code>Unpremult</code> on soft edges divides <code>0.0729 / alpha</code> (e.g. <code>0.0729 / 0.1 = 0.729</code>), creating glowing halo fringes! Always <code>Unpremult</code>, <code>Blur</code>, <code>Merge</code>, and <code>Premult</code> in linear <code>ACEScg</code>.</li>',
+        '          </ul>',
+        '        </div>',
+        '      </div>',
+        '    </div>',
+        '  </details>',
         '</div>'
       ].join('\n');
 
@@ -436,6 +707,7 @@
 
       var canvas = view.querySelector('#ocio-canvas');
       var refCanvas = view.querySelector('#ocio-ref');
+      var nukeCanvas = view.querySelector('#nuke-canvas');
       var banner = view.querySelector('#ocio-banner');
       var chainEl = view.querySelector('#ocio-chain');
       var filePillsEl = view.querySelector('#ocio-file-pills');
@@ -446,6 +718,14 @@
       var viewSel = view.querySelector('#ocio-view');
       var configButtons = Array.prototype.slice.call(view.querySelectorAll('#ocio-config .seg'));
       var resetBtn = view.querySelector('#ocio-reset');
+
+      var nukeVerBtns = Array.prototype.slice.call(view.querySelectorAll('#nuke-ver .seg'));
+      var nukeRecipesEl = view.querySelector('#nuke-recipes');
+      var nukeSubRowEl = view.querySelector('#nuke-subrow');
+      var nukeBannerEl = view.querySelector('#nuke-banner');
+      var nukeCheckpointsEl = view.querySelector('#nuke-checkpoints');
+      var nukeProbeEl = view.querySelector('#nuke-probe');
+      var nukeJumpBtn = view.querySelector('#nuke-jump');
 
       var metaTruthCanvas = view.querySelector('#meta-truth');
       var metaReadCanvas = view.querySelector('#meta-read');
@@ -458,8 +738,10 @@
 
       var ctx = canvas.getContext('2d');
       var refCtx = refCanvas.getContext('2d');
+      var nukeCtx = nukeCanvas.getContext('2d');
       canvas.width = W; canvas.height = H;
       refCanvas.width = RW; refCanvas.height = RH;
+      nukeCanvas.width = W; nukeCanvas.height = H;
       var mainImg = ctx.createImageData(W, H);
       var refImg = refCtx.createImageData(RW, RH);
 
@@ -477,6 +759,9 @@
       var working = 'ap1';
       var viewId = 'aces';
       var manualOverride = false;
+      var nukeVer = 'v1';
+      var activeRecipe = 'arri_comp';
+      var activeSub = 'default';
 
       filePillsEl.innerHTML = FILE_ORDER.map(function (id) {
         return '<button type="button" class="mini-chip' + (id === metaFmt ? ' on' : '') +
@@ -489,27 +774,62 @@
       }
 
       function chainToDisplay(ap1) {
+        if (viewId === 'raw' && sourceId === 'raw') return ap1;
         var work = working === 'ap1' ? ap1 : C.convert(ap1, 'ap1', working);
         var viewAp1 = working === 'ap1' ? work : C.convert(work, working, 'ap1');
         if (viewId === 'raw') return C.convert(viewAp1, 'ap1', 'rec709');
         return C.toneMap(viewAp1, viewId);
       }
 
+      function blurRowInPlace(src, dst, width, radius) {
+        var inv = 1 / (2 * radius + 1);
+        for (var x = 0; x < width; x++) {
+          var s0 = 0, s1 = 0, s2 = 0;
+          for (var dx = -radius; dx <= radius; dx++) {
+            var sx = C.clamp(x + dx, 0, width - 1);
+            s0 += src[sx * 3];
+            s1 += src[sx * 3 + 1];
+            s2 += src[sx * 3 + 2];
+          }
+          dst[x * 3] = s0 * inv;
+          dst[x * 3 + 1] = s1 * inv;
+          dst[x * 3 + 2] = s2 * inv;
+        }
+      }
+
       function renderMain() {
         var data = mainImg.data;
-        for (var p = 0; p < W * H; p++) {
-          var code = [ACTIVE_FILE[p * 3], ACTIVE_FILE[p * 3 + 1], ACTIVE_FILE[p * 3 + 2]];
-          var ap1 = decodeWith(sourceId, code);
-          var outLin = chainToDisplay(ap1);
-          var bytes = viewId === 'raw'
-            ? outLin.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); })
-            : srgbBytes(outLin);
-          data[p * 4] = bytes[0];
-          data[p * 4 + 1] = bytes[1];
-          data[p * 4 + 2] = bytes[2];
-          data[p * 4 + 3] = 255;
+        var isLogoBlurStrip = (metaFmt === 'png_logo');
+        for (var y = 0; y < H; y++) {
+          var doBlur = isLogoBlurStrip && y >= 162 && y < 236;
+          if (doBlur) {
+            for (var bx = 0; bx < W; bx++) {
+              var bp = y * W + bx;
+              var bAp1 = decodeWith(sourceId, [ACTIVE_FILE[bp * 3], ACTIVE_FILE[bp * 3 + 1], ACTIVE_FILE[bp * 3 + 2]]);
+              BLUR_ROW_A[bx * 3] = bAp1[0];
+              BLUR_ROW_A[bx * 3 + 1] = bAp1[1];
+              BLUR_ROW_A[bx * 3 + 2] = bAp1[2];
+            }
+            blurRowInPlace(BLUR_ROW_A, BLUR_ROW_B, W, 5);
+            blurRowInPlace(BLUR_ROW_B, BLUR_ROW_A, W, 4);
+          }
+          for (var x = 0; x < W; x++) {
+            var p = y * W + x;
+            var ap1 = doBlur
+              ? [BLUR_ROW_A[x * 3], BLUR_ROW_A[x * 3 + 1], BLUR_ROW_A[x * 3 + 2]]
+              : decodeWith(sourceId, [ACTIVE_FILE[p * 3], ACTIVE_FILE[p * 3 + 1], ACTIVE_FILE[p * 3 + 2]]);
+            var outLin = chainToDisplay(ap1);
+            var bytes = viewId === 'raw'
+              ? outLin.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); })
+              : srgbBytes(outLin);
+            data[p * 4] = bytes[0];
+            data[p * 4 + 1] = bytes[1];
+            data[p * 4 + 2] = bytes[2];
+            data[p * 4 + 3] = 255;
+          }
         }
         ctx.putImageData(mainImg, 0, 0);
+        nukeCtx.putImageData(mainImg, 0, 0);
       }
 
       function renderReference() {
@@ -688,6 +1008,12 @@
               readOut = code.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); });
             } else if (metaFmt === 'png_icc') {
               readOut = code.map(function (v) { return Math.round(C.clamp(v, 0, 1) * 255); });
+            } else if (metaFmt === 'png_logo') {
+              readOut = srgbBytes(C.toneMap(SOURCES.srgb.decode(code), 'aces'));
+            } else if (metaFmt === 'data_pass') {
+              readOut = code.map(function (v) { return Math.round(C.srgb.decode(C.clamp(v, 0, 1)) * 255); });
+            } else if (metaFmt === 'exr_baked') {
+              readOut = srgbBytes(C.toneMap(code, 'aces'));
             } else if (metaFmt === 'mxf_arri') {
               readOut = srgbBytes(C.toneMap(SOURCES.srgb.decode(code), 'aces'));
             } else {
@@ -717,7 +1043,361 @@
         });
       }
 
+      var NUKE_ORDER = ['arri_comp', 'png_logo', 'default_trap', 'data_pass', 'baked_exr'];
+      var NUKE_RECIPES = {
+        arri_comp: {
+          pill: '1 · ARRI Plate + CG EXR',
+          defaultSub: 'valid',
+          subs: {
+            valid: {
+              label: 'Valid Studio Comp',
+              fmt: 'mxf_arri', configId: 'studio', sourceId: 'logc3', working: 'ap1', viewId: 'aces', broken: false,
+              ok: true,
+              banner: '<b>Clean scene-linear ACES comp:</b> Both the ARRI camera plate (LogC3) and CG EXR renders (ACEScg) meet cleanly inside linear <b>ACEScg</b> before viewing via <b>sRGB (ACES)</b>.',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'OCIO · aces_1.2 · working: ACES - ACEScg', warn: false, note: 'Bundled aces_1.2 defaults working space to AP0 (ACES2065-1)—switch to ACEScg (AP1) for comp & CG math.' },
+                  { k: 'Read > colorspace', val: 'Input - ARRI - V3 LogC (EI800) - Wide Gamut', warn: false, note: 'CG EXR passes use ACES - ACEScg; companion DI EXRs arrive in ACES - ACES2065-1.' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: false, note: 'Applies ACES RRT+ODT preview to your computer monitor without altering comp pixels.' },
+                  { k: 'Write > colorspace', val: 'ACES - ACES2065-1 (or ACES - ACEScg)', warn: false, note: 'Export half-float EXRs back to DI in AP0/AP1 linear. Save Output - sRGB only for .mov dailies.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'OCIO v2 configs name spaces directly without long Input/Utility prefixes.' },
+                  { k: 'Read > colorspace', val: 'ARRI LogC3 (EI800) + ACEScg (EXRs)', warn: false, note: 'Explicit camera IDT un-logs AWG3 footage directly into ACEScg working space.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Separate Display (sRGB) + View (ACES 1.0 - SDR Video) instead of flat sRGB (ACES).' },
+                  { k: 'Write > colorspace', val: 'ACES2065-1 (Archive EXR) / ACEScg', warn: false, note: 'Keep EXRs scene-linear and uncompressed-tone; write Review .mov under sRGB - Display.' }
+                ]
+              }
+            }
+          }
+        },
+        png_logo: {
+          pill: '2 · PNG Logo: Texture vs Out-sRGB',
+          defaultSub: 'tex',
+          subs: {
+            tex: {
+              label: 'Utility - sRGB - Texture (White → 0.81)',
+              fmt: 'png_logo', configId: 'studio', sourceId: 'srgb', working: 'ap1', viewId: 'aces', broken: false,
+              ok: false,
+              banner: '<b>Utility - sRGB - Texture:</b> Linear white stays at <b>1.00</b>, so the bottom blur feather stays clean—but the ACES Viewer rolls 1.0 white down into light gray (<b>~0.81</b>).',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'OCIO · aces_1.2 · working: ACES - ACEScg', warn: false, note: '8-bit files role defaults to matte_paint (Utility - sRGB - Texture).' },
+                  { k: 'Read > colorspace', val: 'Utility - sRGB - Texture', warn: true, note: 'Maps [1,1,1] sRGB white → 1.00 linear. Ideal for 3D diffuse textures & painted patches; too dark for bright UI titles.' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: false, note: 'Filmic RRT compresses linear 1.0 down to display ~0.81 (206/255) on screen.' },
+                  { k: 'Write > colorspace', val: 'ACES - ACES2065-1 (EXR) / Output - sRGB (.mov)', warn: false, note: 'Grade brightness up in comp (Multiply ~3–4×) if the white graphic should pop like a light source.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'Display-encoded textures map cleanly into scene-linear range [0..1].' },
+                  { k: 'Read > colorspace', val: 'sRGB - Texture', warn: true, note: 'Applies inverse sRGB + Rec.709→AP1 matrix only (no Inverse RRT), landing white at 1.00 linear.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Same ~0.81 roll-off; blurs & glowing edges remain mathematically mild (0..1).' },
+                  { k: 'Write > colorspace', val: 'ACES2065-1 (EXR) / ACES 1.0 - SDR Video (.mov)', warn: false, note: 'Zero edge halo surprises because working white never exceeds 1.0.' }
+                ]
+              }
+            },
+            out: {
+              label: 'Output - sRGB (White → 16.29 · Blur bloom!)',
+              fmt: 'png_logo', configId: 'studio', sourceId: 'out_srgb', working: 'ap1', viewId: 'aces', broken: false,
+              ok: true,
+              banner: '<b>Output - sRGB (Inverse RRT+ODT):</b> Restores pure white (<b>~1.00</b> on screen), but rockets working white to <b>~16.29</b> linear! Look at the bottom blur reticle blooming fat.',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'OCIO · aces_1.2 · working: ACES - ACEScg', warn: false, note: 'Comp runs in scene-linear AP1 where 18% gray = 0.18 and SDR monitor white = ~16.29.' },
+                  { k: 'Read > colorspace', val: 'Output - sRGB (Inverse RRT+ODT)', warn: true, note: 'Exact inverse match to screen—but NEVER Blur, Defocus, or Premult un-clamped 16.29 graphics without masking/clamping!' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: false, note: 'Forward RRT cancels Inverse RRT cleanly back to ~1.00 white.' },
+                  { k: 'Write > colorspace', val: 'Clamp highlights or composite pre-RRT carefully', warn: false, note: 'In production, logos are often graded cleanly via Texture + Grade/Gain, or held-out carefully.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'In OCIO v2, inverting a Display/View pair pulls display white to ~16.29.' },
+                  { k: 'Read > colorspace', val: 'sRGB - Display · ACES 1.0 - SDR Video (Inv)', warn: true, note: 'Matches graphic whites 1:1 on Viewer; avoid filtering/glowing 16.29 pixels next to blacks.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Exact round-trip back to pure white (1.00) on flat crisp pixels.' },
+                  { k: 'Write > colorspace', val: 'ACES2065-1 (EXR) / sRGB - Display (.mov)', warn: false, note: 'Compare the crisp emblem vs the blown-out blur strip right on the live canvas.' }
+                ]
+              }
+            }
+          }
+        },
+        default_trap: {
+          pill: '3 · 16-bit / Log default Trap',
+          defaultSub: 'adx',
+          subs: {
+            adx: {
+              label: 'Log file → Input - ADX10 (Film trap)',
+              fmt: 'mxf_arri', configId: 'studio', sourceId: 'adx10', working: 'ap1', viewId: 'aces', broken: true,
+              ok: false,
+              banner: '<b>Log default trap (`Input - ADX - ADX10`)!</b> Leaving an untagged log clip on <code>default</code> makes Nuke read ARRI LogC3 using Kodak film printing density—crunching blacks and skewing dye hues.',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'log files: compositing_log (Input - ADX - ADX10)', warn: true, note: 'aces_1.2 maps the log role to 10-bit Cineon/ADX film scans—wrong for ARRI/Sony/RED digital cameras!' },
+                  { k: 'Read > colorspace', val: 'default (auto-picked Input - ADX - ADX10!)', warn: true, note: 'Applies film Dmin (95/1023) & 0.6 printing-density gamma to LogC3 integers.' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: false, note: 'Viewer shows heavy contrast crush + yellow/warm shift baked by the wrong Read tag.' },
+                  { k: 'Write > colorspace', val: 'BROKEN UPSTREAM — Fix Read IDT first!', warn: true, note: 'Switch Read > colorspace explicitly to Input - ARRI - V3 LogC (EI800) - Wide Gamut.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'compositing_log role → ADX10', warn: true, note: 'Untagged log assets can still silently trigger film ADX10 unless you override Read.' },
+                  { k: 'Read > colorspace', val: 'default → ADX10 (WRONG for ARRI!)', warn: true, note: 'Digital camera logs (LogC3, LogC4, S-Log3) each need their exact camera IDT.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Compare healthy ARRI plate on the Reference thumbnail vs corrupted main canvas.' },
+                  { k: 'Write > colorspace', val: 'Override Read → ARRI LogC3 (EI800)', warn: true, note: 'Click the “Rescued: Honest LogC3” pill above to verify the instant fix.' }
+                ]
+              }
+            },
+            cc: {
+              label: '16-bit PNG/TIF → ACEScc (Log trap)',
+              fmt: 'png_logo', configId: 'studio', sourceId: 'acescc', working: 'ap1', viewId: 'aces', broken: true,
+              ok: false,
+              banner: '<b>16-bit default trap (`ACES - ACEScc`)!</b> Look at Nuke Screenshot 1: untagged <code>16-bit files</code> default to <code>texture_paint (ACES - ACEScc)</code>—blasting white 1.0 to <b>222.86</b> linear and crushing shadows!',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: '16-bit files: texture_paint (ACES - ACEScc)', warn: true, note: 'In Screenshot 1, aces_1.2 points 16-bit files to ACEScc log curve—trapping 16-bit sRGB PNG/TIFF assets!' },
+                  { k: 'Read > colorspace', val: 'default (auto-picked ACES - ACEScc!)', warn: true, note: '2^(17.52 * 1.0 - 9.72) launches 16-bit white to 222.86 and crushes grays black.' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: false, note: 'Logo shadows slam near black while midtones go hyper-contrasty.' },
+                  { k: 'Write > colorspace', val: 'Change Read to Utility - sRGB - Texture', warn: true, note: 'Or set Project Settings → 16-bit files → Utility - sRGB - Texture if most 16-bit inputs are sRGB/Rec.709.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'texture_paint role → ACEScc / sRGB', warn: true, note: 'Always check what 16-bit TIFFs/PNGs land on inside your studio config.' },
+                  { k: 'Read > colorspace', val: 'default → ACEScc (WRONG for sRGB TIF/PNG)', warn: true, note: 'Switch Read explicitly to sRGB - Texture (or Lin Rec.709 if rendered linear float).' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Unnatural log-curve crush reveals the 16-bit default bug at a glance.' },
+                  { k: 'Write > colorspace', val: 'Explicitly tag Read on every 16-bit import', warn: true, note: 'Never leave 16-bit PNG/TIF files on default.' }
+                ]
+              }
+            },
+            fix: {
+              label: 'Fixed: Explicit ARRI LogC3 IDT',
+              fmt: 'mxf_arri', configId: 'studio', sourceId: 'logc3', working: 'ap1', viewId: 'aces', broken: false,
+              ok: true,
+              banner: '<b>Rescued by explicit Read IDT:</b> Ignoring Nuke’s <code>default</code> fallback and picking <b>Input - ARRI - V3 LogC</b> matches Reference 1:1.',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'OCIO · aces_1.2 · working: ACES - ACEScg', warn: false, note: 'Keep Project defaults predictable, then verify each Read node.' },
+                  { k: 'Read > colorspace', val: 'Input - ARRI - V3 LogC (EI800) - Wide Gamut', warn: false, note: 'Replaces ADX10 fallback with exact AWG3 → AP1 matrix and LogC3 linearization.' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: false, note: 'Skin, highlights, and deep shadows return cleanly to natural contrast.' },
+                  { k: 'Write > colorspace', val: 'ACES - ACES2065-1 (EXR) / Output - sRGB (.mov)', warn: false, note: 'Pipeline math is accurate end to end.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'Working space ACEScg (AP1).' },
+                  { k: 'Read > colorspace', val: 'ARRI LogC3 (EI800)', warn: false, note: 'Exact IDT overrides the default role safely.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Zero contrast crunch or dye cast.' },
+                  { k: 'Write > colorspace', val: 'ACES2065-1 / ACEScg', warn: false, note: 'Ready for downstream finishing.' }
+                ]
+              }
+            }
+          }
+        },
+        data_pass: {
+          pill: '4 · Data Pass (Z / Normal) without Raw',
+          defaultSub: 'broken',
+          subs: {
+            broken: {
+              label: 'Broken: Color LUT (sRGB) on Z / Normal',
+              fmt: 'data_pass', configId: 'studio', sourceId: 'srgb', working: 'ap1', viewId: 'aces', broken: true,
+              ok: false,
+              banner: '<b>Z-Depth &amp; Normals corrupted!</b> Without <code>Utility - Raw</code> (or <code>raw data</code>), gamma (^2.2) bends midpoint depth <b>0.500 → 0.214</b> and gamut matrices twist Normal XYZ directions!',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'OCIO · aces_1.2 · float: ACEScg / 8-bit: sRGB', warn: false, note: 'Never let depth, UV, normal, ID, or matte EXRs inherit color curves or matrices!' },
+                  { k: 'Read > colorspace', val: 'Utility - sRGB - Texture (or ACEScg on AP0 comp)', warn: true, note: 'Applies ^2.2 EOTF + 709→AP1 matrix to non-color coordinates—shifting ZDefocus focal planes and relight normals.' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: true, note: 'Viewing Z/Normals under ACES RRT hides clipping & bends apparent ramps.' },
+                  { k: 'Write > colorspace', val: 'DATA CORRUPTED — Set Read to Utility - Raw!', warn: true, note: 'Flip the toggle above to “Fixed: Utility - Raw” and watch Z snap back from 0.214 → 0.500.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'OCIO v2 · data role → Raw', warn: false, note: 'Non-color AOVs must use the data / Raw role exclusively.' },
+                  { k: 'Read > colorspace', val: 'sRGB - Texture / wrong gamut (BROKEN!)', warn: true, note: 'Any matrix conversion between Rec.709, AP1, and AP0 rotates (Nx, Ny, Nz) surface vectors!' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (BROKEN for QC)', warn: true, note: 'Use Raw view when checking utility AOV numeric gradients.' },
+                  { k: 'Write > colorspace', val: 'Switch Read → Raw (or raw data checkbox)', warn: true, note: 'Click the Fixed toggle above to restore bit-exact coordinates.' }
+                ]
+              }
+            },
+            raw: {
+              label: 'Fixed: Utility - Raw + Raw Viewer',
+              fmt: 'data_pass', configId: 'studio', sourceId: 'raw', working: 'ap1', viewId: 'raw', broken: false,
+              ok: true,
+              banner: '<b>Utility - Raw keeps exact numbers:</b> Z = <b>0.500</b> arrives at <b>0.500</b> and World Normal vectors pass straight through with zero gamma or primary rotation.',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'OCIO · aces_1.2 · data role: Utility - Raw', warn: false, note: 'Marks utility buffers exempt from working-space conversion.' },
+                  { k: 'Read > colorspace', val: 'Utility - Raw (or check raw data box)', warn: false, note: 'Bit-exact pass-through: depth, motion vectors, UVs, and normals stay numerically pure.' },
+                  { k: 'Viewer', val: 'Raw (ACES)', warn: false, note: 'Bypass Viewer tone curve and sRGB gamma when visually QCing linear alphas/depth.' },
+                  { k: 'Write > colorspace', val: 'Utility - Raw (if exporting utility passes)', warn: false, note: 'Zero color math applied on Write.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · data: Raw', warn: false, note: 'data role resolves cleanly to Raw.' },
+                  { k: 'Read > colorspace', val: 'Raw (or raw data checkbox)', warn: false, note: 'Disables both transfer function and primary matrices on Read.' },
+                  { k: 'Viewer', val: 'Raw', warn: false, note: 'Shows raw linear data directly on your monitor.' },
+                  { k: 'Write > colorspace', val: 'Raw (32-bit float EXR for Z / Vector)', warn: false, note: 'Always export Z-depth/UVs in 32-bit float, never 16-bit/8-bit.' }
+                ]
+              }
+            }
+          }
+        },
+        baked_exr: {
+          pill: '5 · Baked Output-sRGB EXR vs MOV',
+          defaultSub: 'broken',
+          subs: {
+            broken: {
+              label: 'Broken EXR (Output - sRGB baked in EXR)',
+              fmt: 'exr_baked', configId: 'studio', sourceId: 'acescg', working: 'ap1', viewId: 'aces', broken: true,
+              ok: false,
+              banner: '<b>Broken VFX EXR Delivery!</b> Someone set Write > <code>Output - sRGB</code> on an <code>.exr</code> export. Now every OCIO app reading it via <code>float files</code> (<code>ACEScg</code>) applies ACES RRT+sRGB <b>twice</b>, flattening whites down to <b>~0.81</b>!',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'float files: scene_linear (ACES - ACEScg)', warn: false, note: 'Every VFX studio expects .exr files to contain scene-linear AP1 or AP0 data.' },
+                  { k: 'Read > colorspace', val: 'ACES - ACEScg (assumes linear EXR!)', warn: true, note: 'Because the EXR file already baked Output - sRGB, reading it as linear double-tone-maps the frame!' },
+                  { k: 'Viewer', val: 'sRGB (ACES)', warn: false, note: 'White 1.0 compresses again down to ~0.81 gray, and HDR highlight details > 1.0 were destroyed forever.' },
+                  { k: 'Write > colorspace (Fix)', val: 'ACES - ACES2065-1 (EXR) — NEVER Output - sRGB!', warn: true, note: 'Keep EXR deliveries scene-linear. Save Output - sRGB strictly for QuickTime .mov/.mp4 client dailies.' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'float files → ACEScg / ACES2065-1', warn: false, note: 'OpenEXR always signals linear scene data across apps.' },
+                  { k: 'Read > colorspace', val: 'ACEScg (reads double-baked EXR wrong)', warn: true, note: 'Double-RRT crushes blacks & highlights; linear compositing nodes (Blur/Defocus/Grade) break.' },
+                  { k: 'Viewer', val: 'ACES 1.0 - SDR Video (sRGB)', warn: false, note: 'Look at the clipped dull white window compared against the Reference preview.' },
+                  { k: 'Write > colorspace (Fix)', val: 'ACES2065-1 (or ACEScg) for EXR plates', warn: true, note: 'Flip toggle above to compare valid QuickTime .mov daily export.' }
+                ]
+              }
+            },
+            mov: {
+              label: 'Valid QuickTime .mov Daily (Output - sRGB)',
+              fmt: 'mp4_sdr', configId: 'studio', sourceId: 'srgb_tv', working: 'ap1', viewId: 'clip', broken: false,
+              ok: true,
+              banner: '<b>Valid Daily Delivery:</b> QuickTime, Frame.io, and Slack don’t run ACES Viewers—so baking <b>Output - sRGB</b> (or Rec.709 1-1-1) on a <code>.mov/.mp4</code> daily makes clients see exactly what was in your Nuke Viewer!',
+              steps: {
+                v1: [
+                  { k: 'Project Settings', val: 'OCIO · aces_1.2 · working: ACES - ACEScg', warn: false, note: 'Internal comp stays linear; only the outbound daily Write node bakes display tones.' },
+                  { k: 'Read > colorspace', val: 'N/A (or Rec.709 / sRGB if QCing the .mov)', warn: false, note: 'Note: when reading your own rendered .mov back in Nuke under sRGB (ACES), use Output - sRGB (not Texture) to check 1:1 match!' },
+                  { k: 'Viewer', val: 'Un-tone-mapped (for web player comparison)', warn: false, note: 'Video players show 1-1-1 Rec.709 / sRGB directly with no second ACES RRT.' },
+                  { k: 'Write > colorspace', val: 'Output - sRGB (or Output - Rec.709 for .mov)', warn: false, note: 'Intentional display bake ONLY for review QuickTimes/MP4s—never for comp EXRs!' }
+                ],
+                v2: [
+                  { k: 'Project Settings', val: 'OCIO v2 · studio-v1.3 · working: ACEScg', warn: false, note: 'Comp stays scene-referred ACEScg throughout all nodes.' },
+                  { k: 'Read > colorspace', val: 'Rec.709 / sRGB Display (QC daily readback)', warn: false, note: 'Match quicktime players (1-1-1 CICP tags, TV range 16–235).' },
+                  { k: 'Viewer', val: 'Un-tone-mapped sRGB (matches QuickTime)', warn: false, note: 'Shows exact client daily look cleanly.' },
+                  { k: 'Write > colorspace', val: 'sRGB - Display · View: ACES 1.0 - SDR Video', warn: false, note: 'OCIO v2 Write bakes Display+View cleanly into ProRes/H.264 review movies.' }
+                ]
+              }
+            }
+          }
+        }
+      };
+
+      nukeRecipesEl.innerHTML = NUKE_ORDER.map(function (id) {
+        return '<button type="button" class="mini-chip' + (id === activeRecipe ? ' on' : '') +
+          '" data-recipe="' + id + '">' + esc(NUKE_RECIPES[id].pill) + '</button>';
+      }).join('');
+      var nukeRecipeBtns = Array.prototype.slice.call(nukeRecipesEl.querySelectorAll('button[data-recipe]'));
+
+      function computeNukeProbe() {
+        if (metaFmt === 'data_pass') {
+          var zOut = decodeWith(sourceId, [0.5, 0.5, 0.5]);
+          var nOut = decodeWith(sourceId, [0.5, 0.5, 1.0]);
+          var zErr = Math.abs(zOut[0] - 0.5) > 0.005;
+          return [
+            '<div><span>Disk Z-Depth 0.500 → Working Z</span><b class="' + (zErr ? 'warn' : 'ok') + '">' + zOut[0].toFixed(3) + (zErr ? ' (warped!)' : ' (exact!)') + '</b></div>',
+            '<div><span>Disk Normal (0.50, 0.50, 1.00) → Working</span><b class="' + (zErr ? 'warn' : 'ok') + '">(' + nOut.map(function (v) { return v.toFixed(2); }).join(', ') + ')</b></div>'
+          ].join('');
+        }
+        var sampleDisk = metaFmt === 'png_logo' ? [1.0, 1.0, 1.0]
+          : metaFmt === 'mxf_arri' ? [0.391, 0.391, 0.391]
+          : [0.18, 0.18, 0.18];
+        var label = metaFmt === 'png_logo' ? 'White [1.00]'
+          : metaFmt === 'mxf_arri' ? 'LogC3 Gray [0.391]'
+          : metaFmt === 'exr_baked' ? 'Baked White [1.00]'
+          : 'Sample';
+        var lin = decodeWith(sourceId, sampleDisk);
+        var disp = chainToDisplay(lin);
+        var vDisp = viewId === 'raw' ? disp[0] : C.srgb.encode(C.clamp(disp[0], 0, 1));
+        return [
+          '<div><span>Disk ' + esc(label) + ' → Linear AP1</span><b>' + lin.map(function (v) { return v.toFixed(2); }).join(', ') + '</b></div>',
+          '<div><span>Viewer (' + esc(VIEWS[viewId].short) + ') sRGB</span><b>' + vDisp.toFixed(2) + ' (' + Math.round(C.clamp(vDisp, 0, 1) * 255) + '/255)</b></div>'
+        ].join('');
+      }
+
+      function updateNukeUI() {
+        nukeRecipeBtns.forEach(function (b) {
+          b.classList.toggle('on', b.dataset.recipe === activeRecipe);
+        });
+        nukeVerBtns.forEach(function (b) {
+          var on = b.dataset.ver === nukeVer;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        var rec = NUKE_RECIPES[activeRecipe];
+        var subKeys = Object.keys(rec.subs);
+        if (!rec.subs[activeSub]) activeSub = rec.defaultSub;
+        var sub = rec.subs[activeSub];
+
+        if (subKeys.length > 1) {
+          nukeSubRowEl.style.display = 'flex';
+          nukeSubRowEl.innerHTML = '<span class="nuke-sub-lbl">Compare state:</span>' +
+            subKeys.map(function (k) {
+              return '<button type="button" class="mini-chip' + (k === activeSub ? ' on' : '') +
+                '" data-sub="' + k + '">' + esc(rec.subs[k].label) + '</button>';
+            }).join('');
+          Array.prototype.forEach.call(nukeSubRowEl.querySelectorAll('button[data-sub]'), function (b) {
+            b.addEventListener('click', function () { applyNukeRecipe(activeRecipe, b.dataset.sub); });
+          });
+        } else {
+          nukeSubRowEl.style.display = 'none';
+          nukeSubRowEl.innerHTML = '';
+        }
+
+        nukeBannerEl.className = 'ocio-banner ' + (sub.ok ? 'ok' : 'warn');
+        nukeBannerEl.innerHTML = sub.banner;
+
+        var steps = sub.steps[nukeVer];
+        nukeCheckpointsEl.innerHTML = steps.map(function (s, idx) {
+          return '<div class="nuke-cp' + (s.warn ? ' is-warn' : '') + '">' +
+            '<div class="nuke-cp-head">' +
+              '<span class="nuke-cp-num">0' + (idx + 1) + '</span>' +
+              '<span class="nuke-cp-k">' + esc(s.k) + '</span>' +
+            '</div>' +
+            '<div class="nuke-cp-v">' + esc(s.val) + '</div>' +
+            '<div class="nuke-cp-n">' + esc(s.note) + '</div>' +
+          '</div>';
+        }).join('');
+
+        nukeProbeEl.innerHTML = computeNukeProbe();
+      }
+
+      function applyNukeRecipe(recipeId, subId) {
+        activeRecipe = recipeId;
+        var rec = NUKE_RECIPES[recipeId];
+        activeSub = (subId && rec.subs[subId]) ? subId : rec.defaultSub;
+        var s = rec.subs[activeSub];
+
+        configId = s.configId;
+        metaFmt = s.fmt;
+        metaBroken = s.broken;
+        metaBrokenEl.checked = metaBroken;
+        working = s.working;
+        viewId = s.viewId;
+        sourceId = s.sourceId;
+        manualOverride = true;
+
+        configButtons.forEach(function (x) {
+          var on = x.dataset.config === configId;
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        encodeFileBuffers(metaFmt);
+        refreshSelects();
+        syncFilePillHighlight();
+        updateAll();
+      }
+
+      function syncNukeSubFromTopControls() {
+        if (activeRecipe === 'png_logo' && metaFmt === 'png_logo') {
+          if (sourceId === 'out_srgb') activeSub = 'out';
+          else if (sourceId === 'srgb') activeSub = 'tex';
+        } else if (activeRecipe === 'data_pass' && metaFmt === 'data_pass') {
+          activeSub = (sourceId === 'raw') ? 'raw' : 'broken';
+        } else if (activeRecipe === 'default_trap') {
+          if (sourceId === 'logc3' && metaFmt === 'mxf_arri') activeSub = 'fix';
+          else if (sourceId === 'adx10') activeSub = 'adx';
+          else if (sourceId === 'acescc') activeSub = 'cc';
+        }
+      }
+
       function updateAll() {
+        syncNukeSubFromTopControls();
         updateBanner();
         updateFileTruth();
         updateChain();
@@ -725,6 +1405,7 @@
         renderReference();
         renderMain();
         renderMetaView();
+        updateNukeUI();
       }
 
       function selectActiveFile(fmt) {
@@ -779,6 +1460,22 @@
         updateAll();
       });
 
+      nukeVerBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          nukeVer = b.dataset.ver;
+          updateNukeUI();
+        });
+      });
+      nukeRecipeBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          applyNukeRecipe(b.dataset.recipe);
+        });
+      });
+      nukeJumpBtn.addEventListener('click', function () {
+        var topDemo = view.querySelector('.ocio-demo');
+        if (topDemo && topDemo.scrollIntoView) topDemo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
       resetBtn.addEventListener('click', function () {
         configId = 'studio';
         metaFmt = 'mxf_arri';
@@ -787,6 +1484,9 @@
         working = 'ap1';
         viewId = 'aces';
         manualOverride = false;
+        nukeVer = 'v1';
+        activeRecipe = 'arri_comp';
+        activeSub = 'valid';
         configButtons.forEach(function (x) {
           var on = x.dataset.config === 'studio';
           x.classList.toggle('active', on);
