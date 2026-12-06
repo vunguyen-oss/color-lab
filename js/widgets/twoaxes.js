@@ -10,10 +10,30 @@
 
   var TF = { linear: C.linear, logc4: C.tf.logc4 };
   var CELLS = [
-    { tf: 'linear', space: 'rec709', label: 'Linear × Rec.709' },
-    { tf: 'linear', space: 'ap1', label: 'Linear × AP1' },
-    { tf: 'logc4', space: 'rec709', label: 'LogC4 × Rec.709' },
-    { tf: 'logc4', space: 'ap1', label: 'LogC4 × AP1' }
+    {
+      tf: 'linear', space: 'rec709', label: 'Linear × Rec.709',
+      idtTag: 'Nuke Read IDT: Linear Rec.709',
+      axis1: 'None (already Linear)',
+      axis2: 'Rec.709 (D65) → AP1 (D60)'
+    },
+    {
+      tf: 'linear', space: 'ap1', label: 'Linear × AP1',
+      idtTag: 'Nuke Read IDT: ACES - ACEScg',
+      axis1: 'None (already Linear)',
+      axis2: 'None (already AP1)'
+    },
+    {
+      tf: 'logc4', space: 'rec709', label: 'LogC4 × Rec.709',
+      idtTag: 'Log curve in narrow Rec.709',
+      axis1: 'LogC4 → Linear',
+      axis2: 'Rec.709 (D65) → AP1 (D60)'
+    },
+    {
+      tf: 'logc4', space: 'ap1', label: 'LogC4 × AP1',
+      idtTag: 'ARRI LogC4 · Wide Gamut (IDT)',
+      axis1: 'LogC4 → Linear',
+      axis2: 'Already AP1 (camera gamut)'
+    }
   ];
 
   function esc(s) {
@@ -226,9 +246,9 @@
         '  </div>',
         '  <div class="axes-status warn" id="axes-status"></div>',
         '  <div class="axis-grid" id="axis-grid"></div>',
-        '  <div class="axis-caption">Left-to-right changes the gamut triangle (Rec.709 vs. wide AP1). Top-to-bottom changes the brightness curve (Linear vs. LogC4).</div>',
+        '  <div class="axis-caption">Left-to-right changes the gamut triangle (Rec.709 vs. wide AP1). Top-to-bottom changes the brightness curve (Linear vs. LogC4). Together, these two axes define every OCIO / Nuke Read IDT.</div>',
         '  <div class="axis-detail" id="axis-detail"></div>',
-        '  <div class="demo-note">The glowing emitter uses vivid AP1 red. Converting it into narrow Rec.709 creates negative green/blue numbers, which clip to zero before decoding—destroying saturation permanently. AP1 preserves the full color, though your sRGB monitor still shifts it slightly toward pink when mapping it onto screen.</div>',
+        '  <div class="demo-note"><b>Bridge to Module 06 (IDT):</b> Every container has two axes, so an OCIO / Nuke <b>Read IDT</b> simply undoes both axes (<b>Axis 1: Transfer curve → Linear</b> + <b>Axis 2: Gamut matrix → ACEScg</b>). Notice the top row (<code>Linear × Rec.709</code> &amp; <code>Linear × AP1</code>) has <b>no Log curve</b>—not every IDT starts from Log! Meanwhile, the glowing emitter uses vivid AP1 red: storing it in narrow Rec.709 clips negative channels to zero before decoding.</div>',
         '</div>'
       ].join('\n');
 
@@ -360,21 +380,21 @@
         var enc = getEncoded(sceneMode)[selected];
         var clip = Math.max(enc.gamutPct, enc.codePct);
         var chain = viewMode === 'raw'
-          ? '<span class="chain-chip warn">code values</span><span class="chain-arrow">→</span><span class="chain-chip">sRGB display</span><span class="chain-chip warn">no decode · no matrix</span>'
-          : '<span class="chain-chip">' + esc(TF[cell.tf].label) + ' decode</span>' +
-            '<span class="chain-arrow">→</span><span class="chain-chip">' + esc(C.spaces[cell.space].label) + ' → AP1</span>' +
+          ? '<span class="chain-chip warn">code values</span><span class="chain-arrow">→</span><span class="chain-chip">sRGB display</span><span class="chain-chip warn">IDT skipped (no decode · no matrix)</span>'
+          : '<span class="chain-chip">IDT 1 · ' + esc(cell.axis1) + '</span>' +
+            '<span class="chain-arrow">→</span><span class="chain-chip">IDT 2 · ' + esc(cell.axis2) + '</span>' +
             '<span class="chain-arrow">→</span><span class="chain-chip">' +
-            (viewTransform === 'aces' ? 'Hill RRT+ODT' : 'sRGB gamut map + encode') + '</span>';
+            (viewTransform === 'aces' ? 'View · Hill RRT+ODT' : 'View · sRGB gamut map + encode') + '</span>';
 
         var msg;
         if (viewMode === 'raw') {
-          msg = 'The exact same scene produces four totally different-looking images when shown "raw" (meaning pixel numbers go straight to your monitor with no curve decode or gamut conversion).';
+          msg = esc(cell.idtTag) + ' — in Raw mode no IDT runs, so the exact same scene looks totally different in each box depending on which curve & gamut hold the pixels.';
         } else if (sceneMode === 'chart') {
-          msg = 'All four containers decode back to the same ACEScg (AP1) scene. When nothing clips, the storage format stays invisible.';
+          msg = esc(cell.idtTag) + ' — decoding both axes (the <b>IDT</b> job in Module 06) lands all four boxes on the exact same ACEScg (AP1) scene. Notice the top Linear boxes skip Log un-bending completely.';
         } else {
           msg = clip > 0.05
-            ? 'This container clipped the vivid emitter because Rec.709 cannot hold AP1 red without negative channels. Decoding cannot recover clipped data.'
-            : 'Wide AP1 primaries store the saturated emitter without clipping, even after changing the brightness curve to LogC4.';
+            ? esc(cell.idtTag) + ' — the IDT decodes accurately, yet this container already clipped vivid emitters because Rec.709 cannot hold AP1 red without negative channels.'
+            : esc(cell.idtTag) + ' — wide AP1 primaries keep the vivid emitter intact before the IDT unwinds ' + (cell.tf === 'logc4' ? 'LogC4' : 'linear') + ' back into working space.';
         }
 
         detailEl.innerHTML =

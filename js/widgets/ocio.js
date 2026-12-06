@@ -64,18 +64,21 @@
   var SOURCES = {
     logc3: {
       label: 'ARRI LogC3 · AWG3 (Cam Log)', short: 'LogC3', gamut: 'AWG3',
+      axis1: 'ARRI LogC3 → Linear', axis2: 'AWG3 (D65)',
       decode: function (code) {
         return C.awg3.toAp1(code.map(function (v) { return C.tf.logc3.decode(v); }));
       }
     },
     logc4: {
       label: 'ARRI LogC4 · AWG3 (Cam Log)', short: 'LogC4', gamut: 'AWG3',
+      axis1: 'ARRI LogC4 → Linear', axis2: 'AWG3 (D65)',
       decode: function (code) {
         return C.awg3.toAp1(code.map(function (v) { return C.tf.logc4.decode(v); }));
       }
     },
     pq2020: {
       label: 'PQ ST 2084 · Rec.2020 (HDR10)', short: 'PQ 2020', gamut: 'Rec.2020',
+      axis1: 'PQ ST 2084 → Linear nits', axis2: 'Rec.2020 (D65)',
       decode: function (code) {
         // 100 nits (PQ normalize 0.01) maps to 1.0 linear reference white
         return rec2020ToAp1(code.map(function (v) { return C.tf.pq.decode(v) * 100; }));
@@ -83,52 +86,63 @@
     },
     acescct: {
       label: 'ACEScct · AP1 (Grade Log)', short: 'ACEScct', gamut: 'AP1',
+      axis1: 'ACEScct Log → Linear', axis2: 'AP1 (D60)',
       decode: function (code) {
         return code.map(function (v) { return C.tf.acescct.decode(v); });
       }
     },
     acescc: {
       label: 'ACEScc · AP1 Log (16-bit trap)', short: 'ACEScc', gamut: 'AP1',
+      axis1: 'ACEScc Log (no toe) → Linear', axis2: 'AP1 (D60)',
       decode: function (code) { return code.map(decodeAcescc); }
     },
     adx10: {
       label: 'Input - ADX10 (Film Log trap)', short: 'ADX10', gamut: 'ADX',
+      axis1: 'ADX10 Film Density → Linear', axis2: 'ADX Print Matrix',
       decode: decodeAdx10
     },
     acescg: {
       label: 'ACEScg · AP1 linear', short: 'ACEScg', gamut: 'AP1',
+      axis1: 'None (already Linear!)', axis2: 'AP1 (D60)',
       decode: function (code) { return code.slice(); }
     },
     ap0: {
       label: 'ACES2065-1 · AP0 linear', short: 'AP0', gamut: 'AP0',
+      axis1: 'None (already Linear!)', axis2: 'AP0 (D60)',
       decode: function (code) { return C.convert(code, 'ap0', 'ap1'); }
     },
     lin709: {
       label: 'Linear Rec.709', short: 'Lin 709', gamut: 'Rec.709',
+      axis1: 'None (already Linear!)', axis2: 'Rec.709 (D65)',
       decode: function (code) { return C.convert(code, 'rec709', 'ap1'); }
     },
     linp3: {
       label: 'Linear Display P3', short: 'Lin P3', gamut: 'DCI-P3',
+      axis1: 'None (already Linear!)', axis2: 'Display P3 (D65)',
       decode: function (code) { return C.convert(code, 'p3', 'ap1'); }
     },
     srgb_p3: {
       label: 'Display P3 · sRGB ICC', short: 'Display P3', gamut: 'DCI-P3',
+      axis1: 'sRGB Gamma (~2.2) → Linear', axis2: 'Display P3 (D65)',
       decode: function (code) {
         return C.convert(code.map(function (v) { return C.srgb.decode(v); }), 'p3', 'ap1');
       }
     },
     srgb: {
       label: 'sRGB · Texture (Utility 0–255)', short: 'sRGB', gamut: 'Rec.709',
+      axis1: 'sRGB Gamma (~2.2) → Linear', axis2: 'Rec.709 (D65)',
       decode: function (code) {
         return C.convert(code.map(function (v) { return C.srgb.decode(v); }), 'rec709', 'ap1');
       }
     },
     out_srgb: {
       label: 'Output - sRGB (Inverse RRT+ODT)', short: 'Out-sRGB', gamut: 'AP1 (Inv)',
+      axis1: 'sRGB + Inv RRT Tone → Linear (16.29 white)', axis2: 'Rec.709 (D65)',
       decode: invOutputSrgb
     },
     srgb_tv: {
       label: 'Rec.709 Video · 16–235 TV', short: '709 TV (16–235)', gamut: 'Rec.709',
+      axis1: 'TV 16–235 + sRGB → Linear', axis2: 'Rec.709 (D65)',
       decode: function (code) {
         return C.convert(code.map(function (v) {
           return C.srgb.decode(C.clamp((v - 16 / 255) / (219 / 255), 0, 1));
@@ -137,12 +151,14 @@
     },
     rec709_g24: {
       label: 'Rec.709 · Gamma 2.4 Video', short: 'Rec.709 2.4', gamut: 'Rec.709',
+      axis1: 'Power Gamma 2.4 → Linear', axis2: 'Rec.709 (D65)',
       decode: function (code) {
         return C.convert(code.map(function (v) { return Math.pow(C.clamp(v, 0, 1), 2.4); }), 'rec709', 'ap1');
       }
     },
     raw: {
       label: 'Raw / Data (Utility linear)', short: 'Raw / Data', gamut: 'None',
+      axis1: 'Bypass (Data · no curve)', axis2: 'Bypass (No matrix)',
       decode: function (code) { return code.slice(); }
     }
   };
@@ -584,6 +600,7 @@
         '    <div class="ocio-main">',
         '      <div class="canvas-wrap"><canvas id="ocio-canvas"></canvas></div>',
         '      <div class="ocio-chain" id="ocio-chain"></div>',
+        '      <div class="ocio-axes" id="ocio-axes"></div>',
         '    </div>',
         '    <div class="ocio-side">',
         '      <div class="panel-subtitle">Active file on disk (linked with headers below)</div>',
@@ -710,6 +727,7 @@
       var nukeCanvas = view.querySelector('#nuke-canvas');
       var banner = view.querySelector('#ocio-banner');
       var chainEl = view.querySelector('#ocio-chain');
+      var axesEl = view.querySelector('#ocio-axes');
       var filePillsEl = view.querySelector('#ocio-file-pills');
       var fileTruthEl = view.querySelector('#ocio-file-truth');
       var configListEl = view.querySelector('#ocio-config-list');
@@ -900,6 +918,17 @@
           '<span class="chain-chip">sRGB display</span>'
         ];
         chainEl.innerHTML = chips.join('');
+
+        var src = SOURCES[sourceId];
+        var workLabel = WORKING[working].short;
+        var axis2Str = sourceId === 'raw'
+          ? src.axis2
+          : (src.gamut === 'AP1' && working === 'ap1') || (src.gamut === 'AP0' && working === 'ap0') || (src.gamut === 'Rec.709' && working === 'rec709') || (src.gamut === 'DCI-P3' && working === 'p3')
+            ? 'None (already ' + workLabel + '!)'
+            : src.axis2 + ' → ' + workLabel;
+        axesEl.innerHTML =
+          '<div><span>IDT Axis 1 · Transfer Curve</span><b>' + esc(src.axis1) + '</b></div>' +
+          '<div><span>IDT Axis 2 · Gamut Matrix</span><b>' + esc(axis2Str) + '</b></div>';
       }
 
       function updateConfigList() {

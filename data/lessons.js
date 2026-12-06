@@ -366,12 +366,12 @@
 
     'two-axes': {
       title: 'The Two Axes',
-      kicker: 'ACEScg · Container',
-      lede: 'People often confuse "scene-linear" with "wide-gamut". In reality, every color space has two independent axes: the transfer curve (how brightness is encoded) and the gamut (which primary triangle it uses).',
-      oneSentence: 'A color container combines two separate choices: Transfer Curve (Linear vs. Log) × Gamut Primaries (Narrow Rec.709 vs. Wide AP1).',
+      kicker: 'ACEScg · Container & IDT',
+      lede: 'People often confuse "scene-linear" with "wide-gamut". Every image file—and every OCIO/Nuke Input Transform (IDT)—handles two independent axes: the transfer curve (how brightness is encoded) and the gamut (which primary triangle it uses).',
+      oneSentence: 'A color container combines Transfer Curve (Linear, sRGB, PQ, or Log) × Gamut Primaries (Rec.709, P3, AP1, AWG3); an OCIO/Nuke Read IDT simply undoes those two axes into your working space.',
       tryThis: [
         'Keep <strong>Raw buffer</strong> active and toggle between <strong>In-gamut chart</strong> and <strong>Saturated emitter</strong>. Notice how the raw buffer looks completely different in all four boxes even though it holds the same scene.',
-        'Switch to <strong>Apply display transform</strong> on the <strong>In-gamut chart</strong>. Notice how all four containers recover the exact same image because nothing clipped.',
+        'Switch to <strong>Apply display transform</strong> and click each of the 4 boxes to read its <strong>IDT 1 (Curve) → IDT 2 (Gamut)</strong> chain below: notice the top <strong>Linear</strong> containers do <em>not</em> start from Log!',
         'Now select <strong>Saturated emitter</strong> with <strong>Apply display transform</strong>. Look at why the two <strong>Rec.709</strong> boxes lost the emitter’s pure color while the <strong>AP1</strong> boxes preserved it.'
       ],
       quiz: [
@@ -390,10 +390,10 @@
       ],
       deep: [
         {
-          tag: 'Math', title: 'Reading the 2×2 container grid',
-          body: 'Once you separate "domain/transfer curve" from "gamut", every pipeline format drops neatly into a grid: ACEScg is scene-linear + wide AP1; a camera RAW/Log file is scene-referred log + camera gamut; RRT output is display-linear before encoding; and a finished JPEG is display-referred sRGB + narrow Rec.709.\n\nSaying a file is "linear" never tells you its gamut, and saying "ACES" never tells you whether it is linear or log (ACEScg vs. ACEScct).',
+          tag: 'Math', title: 'How this 2×2 grid maps straight to an OCIO / Nuke IDT',
+          body: 'Once you separate "transfer curve" (Axis 1) from "gamut primaries" (Axis 2), you immediately understand what a Nuke/OCIO Read tag (IDT) actually does: it simply reverses both axes of whatever file is on disk.\n\nNotice also that NOT every IDT starts from camera Log! A CGI OpenEXR render (`Linear × AP1` or `Linear × Rec.709`) has no log curve at all—its IDT only swaps primaries (or does nothing if already `ACEScg`). An 8-bit PNG texture (`sRGB × Rec.709`) undoes an sRGB gamma curve rather than Log, and a Utility AOV (`Raw`) skips both axes completely.',
           figure: { id: 'axes', caption: 'Domain (scene vs. display) and encoding (linear vs. curved) form two independent dimensions.' },
-          check: { q: 'Where does the RRT’s output sit before the ODT runs?', a: 'Display-referred (compressed into 0–1), yet still linear (before the monitor’s sRGB/PQ curve is applied).' }
+          check: { q: 'If you bring a Linear Rec.709 OpenEXR render into ACEScg Nuke, what does its Read IDT actually compute?', a: 'Axis 1 does nothing (the EXR is already linear!); Axis 2 multiplies by the 3×3 chromatic-adaptation matrix from Rec.709 (D65) into ACEScg (AP1, D60).' }
         },
         {
           tag: 'Failure mode', title: 'Four distinct ways a container goes wrong',
@@ -455,9 +455,9 @@
           check: { q: 'Why do modern pipelines ask OCIO for the "scene_linear" role instead of hardcoding a space name?', a: 'So tools always land in a physically linear working space regardless of whether the studio uses ACEScg, Linear Rec.709, or another config.' }
         },
         {
-          tag: 'Math', title: 'IDT, LMT, RRT, and ODT in OCIO',
-          body: 'Inside an ACES config, transforms follow a strict sequence: the IDT brings camera footage into ACES; an optional LMT (Look Modification Transform) applies a show look while still scene-referred; and the Display View combines the RRT (filmic tone curve) and ODT (target display gamut/brightness) into one viewing output.\n\nPutting the look before the View transform guarantees highlights roll off naturally rather than clipping.',
-          check: { q: 'Where does an LMT (creative show look) run in an OCIO pipeline?', a: 'Between the scene-linear working space and the Display/View transform (usually authored in ACEScct, then returned to scene-linear).' }
+          tag: 'Math', title: 'IDT, LMT, RRT, and ODT in OCIO (and why not every IDT starts from Log)',
+          body: 'Every Read IDT reverses the Two Axes from Module 05—(1) transfer curve → linear, (2) gamut + white point → ACES—before handing pixels into your pipeline: optional LMT (creative look in scene space), then Display/View (RRT tone map + ODT screen encoding).\n\nNot every input file was shot on a camera Log curve: CGI EXRs (`ACEScg`, `Linear Rec.709`) skip step 1 entirely because they are already linear; 8-bit sRGB graphics (`Utility - sRGB - Texture`) undo sRGB gamma (~2.2); client graphics (`Output - sRGB`) undo sRGB + an inverse RRT tone curve; HDR10 videos undo PQ + Rec.2020; and data passes (`Utility - Raw`) bypass both steps.',
+          check: { q: 'Which two kinds of files do NOT unwind a camera Log curve in their Read IDT?', a: 'Linear EXRs (already linear—Axis 1 is identity), display-encoded sRGB/PQ graphics (undo sRGB gamma or PQ instead of Log), and Raw data passes (bypass both axes).' }
         },
         {
           tag: 'On set', title: 'Why you never bake a viewing LUT into VFX plates',
