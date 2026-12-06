@@ -279,12 +279,12 @@
   FIGS.logQuant = function (ctx, W, H) {
     var C = CL.color;
     frame(ctx, W, H, 'One code value, measured in stops');
-    var L = 72, R = 606, T = 96, B = 310;
+    var L = 72, R = 602, T = 96, B = 310;
 
     function X(s) { return L + (s + 10) / 14 * (R - L); }
     function Y(d) {
-      var lo = Math.log10(0.002), hi = Math.log10(4);
-      return B - (Math.log10(Math.max(d, 0.002)) - lo) / (hi - lo) * (B - T);
+      var lo = Math.log10(0.0014), hi = Math.log10(4);
+      return B - (Math.log10(Math.min(4, Math.max(d, 0.0014))) - lo) / (hi - lo) * (B - T);
     }
 
     ctx.strokeStyle = COL.grid;
@@ -306,42 +306,70 @@
     ctx.strokeStyle = COL.line;
     ctx.strokeRect(L + 0.5, T + 0.5, R - L, B - T);
 
-    axisLabel(ctx, 'scene stops · 0 = 1.0', L, B + 38, COL.muted);
+    // Useful landmarks: 18% gray (-2.47 st) and linear clip ceiling (0 st = 1.0)
+    [
+      { stop: Math.log2(0.18), label: '18% gray', color: COL.faint },
+      { stop: 0, label: 'linear clips >1.0', color: hexA(COL.amber, 0.55) }
+    ].forEach(function (m) {
+      ctx.save();
+      ctx.strokeStyle = m.color;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(X(m.stop), T);
+      ctx.lineTo(X(m.stop), B);
+      ctx.stroke();
+      ctx.restore();
+      axisLabel(ctx, m.label, X(m.stop) + 4, T + 13, m.color);
+    });
+
+    axisLabel(ctx, 'scene stops · 0 = 1.0 diffuse white', L, B + 38, COL.muted);
     axisLabel(ctx, 'stops per code', L, T - 12, COL.muted);
     axisLabel(ctx, 'less banding ↓', L + 108, T - 12, COL.faint);
 
-    // 8-bit linear: every code is exactly 1/255
-    var lin = [];
-    for (var a = -10; a <= 0.001; a += 0.1) {
-      var lv = Math.pow(2, a);
-      lin.push([X(a), Y(Math.log2((lv + 1 / 255) / lv))]);
+    // 8-bit linear: code 1 sits at 1/255 (-7.99 st); darker shadows crush to 0; clips > 1.0 (0 st)
+    var lin8 = [];
+    for (var a = Math.log2(1 / 255); a <= 0.0001; a += 0.08) {
+      var lv8 = Math.min(254 / 255, Math.pow(2, a));
+      lin8.push([X(a), Y(Math.log2((lv8 + 1 / 255) / lv8))]);
     }
-    polyline(ctx, lin, COL.amber, 2.4);
+    polyline(ctx, lin8, COL.amber, 2.4);
+    ctx.fillStyle = COL.amber;
+    ctx.beginPath();
+    ctx.arc(lin8[0][0], lin8[0][1], 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    axisLabel(ctx, 'code 1', lin8[0][0] + 6, lin8[0][1] - 6, COL.amber);
 
-    // 10-bit LogC3: one code step, measured in stops
+    // 10-bit linear (dashed): same 1,024-code budget as LogC3, still starves shadows & clips > 1.0
+    var lin10 = [];
+    for (var a10 = Math.log2(1 / 1023); a10 <= 0.0001; a10 += 0.08) {
+      var lv10 = Math.min(1022 / 1023, Math.pow(2, a10));
+      lin10.push([X(a10), Y(Math.log2((lv10 + 1 / 1023) / lv10))]);
+    }
+    polyline(ctx, lin10, COL.amber, 1.5, [5, 4]);
+
+    // 10-bit LogC3: smooth continuous differential step width across -10 to +4 stops
     var lg = [];
-    for (var b = -9; b <= 4.001; b += 0.1) {
-      var lin0 = Math.pow(2, b);
-      var code = C.logc3.encode(lin0);
-      var k = Math.max(0, Math.min(1023, Math.round(code * 1023)));
-      var v0 = C.logc3.decode(k / 1023);
-      var v1 = C.logc3.decode(Math.min(1023, k + 1) / 1023);
-      if (v1 > v0 && v0 > 0) lg.push([X(b), Y(Math.log2(v1 / v0))]);
+    for (var b = -10; b <= 4.001; b += 0.08) {
+      var v0 = Math.pow(2, b);
+      var v1 = C.logc3.decode(Math.min(1, C.logc3.encode(v0) + 1 / 1023));
+      if (v1 > v0) lg.push([X(b), Y(Math.log2(v1 / v0))]);
     }
-    polyline(ctx, lg, COL.blue, 2.4);
+    polyline(ctx, lg, COL.blue, 2.5);
 
-    // legend
-    var lx = 640;
-    text(ctx, '8-bit linear', lx, 110, COL.amber, 'bold 13px monospace');
-    text(ctx, '1 code = 1/255', lx, 128, COL.muted, '11px monospace');
-    text(ctx, 'step in stops grows as light falls', lx, 144, COL.faint, '11px monospace');
+    // legend (fits cleanly inside 624..880 px)
+    var lx = 626;
+    text(ctx, '8-bit linear (solid)', lx, 108, COL.amber, 'bold 12px monospace');
+    text(ctx, '1 code = 1/255 · ends at -8 st', lx, 125, COL.muted, '11px monospace');
+    text(ctx, 'darker shadows crush to 0', lx, 141, COL.faint, '11px monospace');
 
-    text(ctx, '10-bit LogC3', lx, 186, COL.blue, 'bold 13px monospace');
-    text(ctx, '≈ constant step over the', lx, 204, COL.muted, '11px monospace');
-    text(ctx, 'stops you actually use', lx, 220, COL.muted, '11px monospace');
+    text(ctx, '10-bit linear (dashed)', lx, 174, COL.amber, 'bold 12px monospace');
+    text(ctx, '1 code = 1/1023 · same bits as Log', lx, 191, COL.muted, '11px monospace');
+    text(ctx, 'half its steps wasted -1..0; clips >1', lx, 207, COL.faint, '11px monospace');
 
-    text(ctx, 'The toe of LogC3 is linear again —', lx, 262, COL.faint, '11px monospace');
-    text(ctx, 'but it sits below the noise floor.', lx, 278, COL.faint, '11px monospace');
+    text(ctx, '10-bit LogC3 (solid blue)', lx, 240, COL.blue, 'bold 12px monospace');
+    text(ctx, '~0.013 stops/code (-4 to +5.8 st)', lx, 257, COL.muted, '11px monospace');
+    text(ctx, 'linear toe bends near -6.6 st,', lx, 273, COL.faint, '11px monospace');
+    text(ctx, 'keeping gradients past -10 st smooth', lx, 289, COL.faint, '11px monospace');
   };
 
   // 3. Gamut triangles on the locus

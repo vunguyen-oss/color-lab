@@ -196,7 +196,7 @@
         {
           tag: 'Math', title: 'Why log curves exist',
           body: 'A real-world camera captures 14 or more stops of light from shadow noise up to bright highlights (each "stop" doubles the light—14 stops is 16,384× range). A 10-bit file only has 1,024 integer steps (0–1023). If you space those 1,024 steps linearly, half of all codes get spent on just the single brightest stop, leaving shadows starved with only a handful of choppy steps.\n\nA log curve assigns roughly the same number of steps to every stop of light, giving shadows smooth gradients while still fitting bright highlights inside 0.0–1.0.',
-          figure: { id: 'logQuant', caption: 'How many stops one digital code step spans: 8-bit linear starves shadows, while 10-bit LogC3 stays steady.' },
+          figure: { id: 'logQuant', caption: 'How many stops one digital code step spans: linear files waste half their steps on -1..0 stops, starve shadows, and clip above 1.0, while 10-bit LogC3 stays steady.' },
           check: { q: 'What problem does a log curve solve for camera files?', a: 'It redistributes a limited number of integer steps evenly per stop of light so shadows do not break into visible bands (banding).' }
         },
         {
