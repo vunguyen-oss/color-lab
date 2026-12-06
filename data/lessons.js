@@ -520,6 +520,12 @@
           body: 'Real bright emitters look nearly white in their core. When a per-channel tone curve (ACES 1.x Hill) squeezes [16.0, 0.4, 0.2] independently, Red hits the shoulder ceiling while Green and Blue keep climbing—bending crimson toward yellow/orange or bright blue toward cyan.\n\nModern renderers like AgX (and ACES 2.0 CAM/inset paths) gently rotate/inset saturated primaries inward before applying contrast and back out afterward, so saturated lasers desaturate naturally straight toward white along clean hue lines.',
           action: { id: 'hue-skew', label: 'Load ACES vs. AgX at +2.5 stops in lab ↑' },
           check: { q: 'Why do ACES 1.x per-channel tone curves skew the hue of bright saturated fires and neon signs?', a: 'Each channel rides the S-curve independently: the brightest channel plateaus near 1.0 first while weaker channels catch up, altering the RGB hue ratio.' }
+        },
+        {
+          tag: 'On set', title: 'View Transform vs. Tone Mapping vs. RRT (and why so many curves exist)',
+          body: 'These three terms are nested steps, not identical synonyms: Tone Mapping is the general job (compressing unlimited scene brightness into 0–1 display values); RRT (Reference Rendering Transform) is strictly ACES’s own name for its filmic tone mapper; and an OCIO/Nuke View Transform (such as sRGB (ACES)) bundles BOTH the Tone Mapper (or RRT) plus the hardware ODT into one Viewer menu option.\n\nWhy do dozens of tone-mapping curves exist while transfer functions like LogC3 or sRGB have one strict formula? Because squeezing 20 stops of sunlight into a 100-nit screen has no "correct" physical answer—preserving exact hues (Reinhard) makes highlights milky, adding filmic contrast (Hable, ACES 1.x) bends bright primary hues, preserving product albedos (Khronos PBR Neutral) skips cinema drama, and AgX / ACES 2.0 pick a middle balance.',
+          action: { id: 'tradeoff', label: 'Compare Hue-Lock (Reinhard) vs. Filmic (Hable) in lab ↑' },
+          check: { q: 'In Nuke’s sRGB (ACES) View Transform, which two modules does it run under the hood?', a: 'First the ACES RRT tone mapper (Module 07), followed by the sRGB Display ODT (Module 08)—not two separate aliases for the same step.' }
         }
       ]
     },

@@ -319,8 +319,7 @@
     teach.forEach(function (id) {
       var blocks = (CL.lessons.content[id] && CL.lessons.content[id].deep) || [];
       deepTotal += blocks.length;
-      var minCards = id === 'tonemap' ? 2 : 3;
-      add(deep, id + ' · at least ' + minCards + ' cards', blocks.length >= minCards, true, 0);
+      add(deep, id + ' · at least 3 cards', blocks.length >= 3, true, 0);
 
       var shapes = blocks.every(function (b) {
         if (!b || !b.title) return false;
@@ -340,8 +339,8 @@
       blocks.forEach(function (b) { if (b.check) checkTotal++; });
     });
     add(deep, 'teaching modules with depth', teach.length, 12, 0);
-    add(deep, 'total deep cards', deepTotal, 38, 0);
-    add(deep, 'cards with a self-check', checkTotal, 38, 0);
+    add(deep, 'total deep cards', deepTotal, 39, 0);
+    add(deep, 'cards with a self-check', checkTotal, 39, 0);
     add(deep, 'figures wired to content', figTotal, 9, 0);
     add(deep, 'no local absolute paths in copy', JSON.stringify(CL.lessons.content).indexOf('3_Resources') === -1, true, 0);
 

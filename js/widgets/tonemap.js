@@ -48,7 +48,7 @@
       var demo = [
         '<div class="demo panel tonemap-demo">',
         '  <div class="demo-head">',
-        '    <div><div class="label">Interactive · Layer 6A (RRT / Tone Curve)</div><h2>How five RRT tone mappers compress bright highlights</h2></div>',
+        '    <div><div class="label">Interactive · Layer 6A (RRT &amp; Tone Mapping)</div><h2>How five tone-mapping curves (including ACES RRT) compress highlights</h2></div>',
         '    <div class="demo-controls"><button class="btn" id="tm-reset">Reset</button></div>',
         '  </div>',
         '  <div class="tm-controls">',
@@ -71,7 +71,7 @@
         '      <p class="readout-note">Hue angle after each operator runs at the current exposure. A large Δh shows <b>hue skew</b>—for example, bright red bending toward yellow/orange when channels clip independently.</p>',
         '    </div>',
         '  </div>',
-        '  <div class="demo-note">All five operators start from the same <b>scene-referred AP1</b> (ACEScg) image. <b>ACES 1.x</b> uses a filmic S-curve; <b>AgX</b> desaturates bright lights smoothly toward white to protect hue; <b>Hable</b> and <b>Reinhard</b> are classic game/CG tone curves; <b>Clip</b> cuts off everything above 1.0, slamming bright areas into flat white or neon hues.</div>',
+        '  <div class="demo-note">All five operators start from the same <b>scene-referred AP1</b> (ACEScg) image. Technically, only <b>ACES 1.x</b> calls its tone mapper an <b>RRT</b>; in OCIO/Nuke, a <b>View Transform</b> bundles one of these tone mappers + an <b>ODT</b> (Module 08). So many curves exist because squeezing 20 stops into a 100-nit screen forces trade-offs: <b>Reinhard</b> locks hues cleanly yet looks milky; <b>Hable</b> &amp; <b>ACES 1.x</b> add filmic snap yet skew bright primaries; <b>AgX</b> balances contrast by desaturating lights toward white; <b>Clip</b> simply cuts off above 1.0.</div>',
         '</div>'
       ].join('\n');
 
@@ -280,6 +280,8 @@
           opA = 'aces'; opB = 'clip'; exposure = 2.0; split = 0.5;
         } else if (d.actionId === 'hue-skew') {
           opA = 'aces'; opB = 'agx'; exposure = 2.5; split = 0.5;
+        } else if (d.actionId === 'tradeoff') {
+          opA = 'reinhard'; opB = 'hable'; exposure = 1.5; split = 0.5;
         } else {
           return;
         }
