@@ -704,6 +704,7 @@
           fileExampleHtml,
           '<div class="why"><span>Why it matters</span>' + esc(s.why) + '</div>'
         ].join('\n');
+        if (CL.ui && CL.ui.colorizeTerms) CL.ui.colorizeTerms(detailEl.parentElement);
 
         if (mode !== 'explore') {
           var leftBtn = detailEl.querySelector('#slot-move-left');

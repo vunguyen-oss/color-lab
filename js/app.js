@@ -36,10 +36,124 @@
   }
 
   // -------------------------------------------------------------------------
+  // Spectral Term Color Coding (matches Prism UI domains)
+  // -------------------------------------------------------------------------
+  var TERM_GROUPS = [
+    { cls: 'term-input', label: 'Camera / Input / Log', color: '#ff7eb3',
+      terms: ['Input Device Transform', 'ARRIRAW', 'LogC4', 'LogC3', 'S-Log3', 'ACEScct', 'ACEScc', 'demosaicing', 'debayering', 'Bayer', 'IDT', 'RAW'] },
+    { cls: 'term-tone', label: 'Tone Mapping / Highlight Roll-off', color: '#ffbe55',
+      terms: ['Reference Rendering Transform', 'Tone Mapping', 'Tone Map', 'Display LUT', 'Show LUT', 'Kodak 2383', 'Shoulder', 'Toe', 'headroom', 'RRT'] },
+    { cls: 'term-scene', label: 'Scene-Linear Physics / Light', color: '#57e8a9',
+      terms: ['scene-referred', 'scene-linear', 'ACES2065-1', 'ACEScg', '18% gray', 'Bradford', 'Metamerism', 'Metamer', 'SPD', 'AP1', 'AP0', 'D60', 'D65'] },
+    { cls: 'term-mgmt', label: 'OCIO / LUTs / Math', color: '#5ad7ff',
+      terms: ['OpenColorIO', 'Shaper Sandwich', 'Transfer Function', 'CIE XYZ', 'OCIO', 'LUTs', 'LUT', '.cube', 'LMT', 'CDL', 'Gamut', 'Chroma', 'Luma', '4:2:0', '4:4:4', 'DCT', 'Gamma', 'Slope', 'Offset', 'Power'] },
+    { cls: 'term-odt', label: 'Display / ODT Targets', color: '#c792ff',
+      terms: ['Output Device Transform', 'View Transform', 'display-referred', 'Rec.2100', 'Rec.2020', 'Rec.709', 'DCI-P3', 'P3-D65', 'ST 2084', 'HDR10', 'sRGB', 'PQ', 'HLG', 'ODT', 'DSM', 'nits'] },
+    { cls: 'term-warn', label: 'Clip / Traps', color: '#ff6e6e',
+      terms: ['DOMAIN_MAX', 'Double Gamma', 'hue skew', 'clipping', 'clipped', 'banding'] }
+  ];
+
+  var TERM_META = {};
+  var TERM_PATTERNS = [];
+  TERM_GROUPS.forEach(function (g) {
+    g.terms.forEach(function (t) {
+      TERM_META[t.toLowerCase()] = g;
+      var escRe = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+      if (t.charAt(0) === '.') {
+        TERM_PATTERNS.push(escRe + '\\b');
+      } else {
+        TERM_PATTERNS.push('\\b' + escRe + '\\b');
+      }
+    });
+  });
+  TERM_PATTERNS.sort(function (a, b) { return b.length - a.length; });
+  var TERM_RE = new RegExp('(' + TERM_PATTERNS.join('|') + ')', 'g');
+
+  // Case-sensitive guard for short uppercase acronyms so common English words never misfire
+  var EXACT_CASE_SET = {
+    idt: 'IDT', rrt: 'RRT', odt: 'ODT', lmt: 'LMT', cdl: 'CDL', ocio: 'OCIO',
+    lut: 'LUT', luts: 'LUTs', raw: 'RAW', spd: 'SPD', dct: 'DCT', pq: 'PQ',
+    hlg: 'HLG', dsm: 'DSM', ap0: 'AP0', ap1: 'AP1', d60: 'D60', d65: 'D65',
+    hdr10: 'HDR10', domain_max: 'DOMAIN_MAX'
+  };
+
+  function termSpecFor(match) {
+    var key = match.replace(/\s+/g, ' ').toLowerCase();
+    if (EXACT_CASE_SET[key] && match !== EXACT_CASE_SET[key]) return null;
+    return TERM_META[key] || null;
+  }
+
+  function colorizeTextNode(node) {
+    var val = node.nodeValue;
+    if (!val || val.length < 2) return;
+    TERM_RE.lastIndex = 0;
+    var m;
+    var last = 0;
+    var frag = null;
+    while ((m = TERM_RE.exec(val)) !== null) {
+      var spec = termSpecFor(m[0]);
+      if (!spec) continue;
+      if (!frag) frag = document.createDocumentFragment();
+      if (m.index > last) frag.appendChild(document.createTextNode(val.slice(last, m.index)));
+      var span = document.createElement('span');
+      span.className = 'term ' + spec.cls;
+      span.title = spec.label;
+      span.textContent = m[0];
+      frag.appendChild(span);
+      last = m.index + m[0].length;
+    }
+    if (frag) {
+      if (last < val.length) frag.appendChild(document.createTextNode(val.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    }
+  }
+
+  function colorizeTerms(rootEl) {
+    if (!rootEl || !rootEl.querySelectorAll || !document.createTreeWalker) return;
+    var targets = rootEl.querySelectorAll(
+      '.lede, .callout p, .try-list, .quiz-card summary, .quiz-card p, ' +
+      '.deep-body p, .deep-list li, .deep-check p, .pg-item p, ' +
+      '.demo-note, .readout-note, .spd-hint, .gamma-explain, ' +
+      '.stage-detail p, .stage-detail .why, .odt-honest p, .nuke-cp-n'
+    );
+    var skipRe = /^(CODE|A|BUTTON|SCRIPT|STYLE|INPUT|SELECT|TEXTAREA)$/;
+    for (var i = 0; i < targets.length; i++) {
+      var el = targets[i];
+      var walker = document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */, null, false);
+      var nodes = [];
+      var n;
+      while ((n = walker.nextNode())) {
+        var cur = n.parentNode;
+        var blocked = false;
+        while (cur && cur !== el) {
+          if (skipRe.test(cur.nodeName) || (cur.classList && (cur.classList.contains('term') || cur.classList.contains('q-num') || cur.classList.contains('badge')))) {
+            blocked = true;
+            break;
+          }
+          cur = cur.parentNode;
+        }
+        if (!blocked) nodes.push(n);
+      }
+      for (var j = 0; j < nodes.length; j++) colorizeTextNode(nodes[j]);
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // Shared UI
   // -------------------------------------------------------------------------
+  CL.terms = { groups: TERM_GROUPS, lookup: termSpecFor };
+
   CL.ui = {
+    prismKey: function () {
+      return '<div class="prism-key"><span class="prism-key-lbl">Prism term colors</span>' +
+        TERM_GROUPS.map(function (g) {
+          return '<span class="pk"><i style="background:' + g.color + '"></i>' + esc(g.label) + '</span>';
+        }).join('') +
+        '</div>';
+    },
+
     moduleShell: function (mod, content, demoHTML) {
+      var hasExtras = !!(content.tryThis || content.quiz || content.deep || content.deeper);
       return [
         '<article class="module" data-module="' + mod.id + '">',
         '  <header class="module-head">',
@@ -53,6 +167,7 @@
         '  </div>',
         demoHTML,
         '  <section class="extras">',
+        hasExtras ? CL.ui.prismKey() : '',
         CL.ui.tryThis(content.tryThis),
         CL.ui.quiz(content.quiz),
         CL.ui.deeper(content, mod.id),
@@ -85,7 +200,7 @@
         '  <div class="quiz-grid">',
         items.map(function (q, i) {
           return '    <details class="quiz-card"><summary><span class="q-num">Q' + (i + 1) + '</span>' +
-            esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>';
+            '<span class="q-text">' + esc(q.q) + '</span></summary><p>' + esc(q.a) + '</p></details>';
         }).join('\n'),
         '  </div>',
         '</section>'
@@ -120,7 +235,9 @@
         (title ? '<div class="pg-title">' + esc(title) + '</div>' : '') +
         '<div class="pg-grid">' + rows + '</div>' +
         '</div>';
-    }
+    },
+
+    colorizeTerms: colorizeTerms
   };
 
   // -------------------------------------------------------------------------
@@ -253,6 +370,7 @@
       CL.app.cleanup = CL.widgets[mod.id].mount(view, mod);
       bindComplete(mod);
       if (CL.deep) CL.deep.paint(view);
+      CL.ui.colorizeTerms(view);
     } else {
       view.innerHTML = placeholder(mod);
     }

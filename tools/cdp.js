@@ -190,7 +190,14 @@ class CDP {
         console.log('scroll:', process.env.CL_SHOT_SCROLL, scrolled);
         await sleep(600);
       }
-      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      const clip = process.env.CL_SHOT_CLIP
+        ? process.env.CL_SHOT_CLIP.split(',').map(Number)
+        : null;
+      const shotParams = { format: 'png' };
+      if (clip) {
+        shotParams.clip = { x: clip[0], y: clip[1], width: clip[2], height: clip[3], scale: 1 };
+      }
+      const shot = await cdp.send('Page.captureScreenshot', shotParams);
       fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
       console.log('wrote', out);
     } else if (cmd === 'eval') {

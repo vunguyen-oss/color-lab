@@ -320,6 +320,11 @@
     var lc = C.lut.eval([16, 12, 8], { presetId: 'lmt_show', wrapMode: 'clip' });
     add(lutSec, 'Log Shaper Sandwich returns unbounded HDR comp pixels', !lw.clipped && lw.compOut[0] > 8.0, true, 0);
     add(lutSec, 'Raw Linear Direct clips highlights at cube ceiling 1.0', lc.clipped && lc.lutIn[0] === 1.0, true, 0);
+    add(lutSec, 'Prism term highlighter classifies ACEScg/RRT/ODT cleanly',
+      CL.terms && CL.terms.lookup('ACEScg').cls === 'term-scene' &&
+      CL.terms.lookup('RRT').cls === 'term-tone' &&
+      CL.terms.lookup('ODT').cls === 'term-odt' &&
+      CL.terms.lookup('raw') === null, true, 0);
 
     var deep = section('Go deeper cards', 'Every teaching module carries optional depth; figures, checks and copy resolve.');
     var teach = ['pipeline', 'light', 'vision', 'transfer', 'spaces', 'two-axes', 'ocio', 'tonemap', 'odt', 'grade', 'sensor', 'compress'];

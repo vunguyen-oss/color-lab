@@ -365,6 +365,7 @@
           : spec.note;
         honestEl.innerHTML = badge + '<p>' + esc(wrapHint) +
           '<br><span class="odt-nuke-v2">In Nuke: <code>' + esc(spec.nukeNode) + '</code></span></p>';
+        if (CL.ui && CL.ui.colorizeTerms) CL.ui.colorizeTerms(honestEl);
 
         var sceneSw = toDisplayPreview(res.compIn);
         var lutSw = toCss(res.lutOut);

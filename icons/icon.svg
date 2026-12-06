@@ -1,29 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Color Lab">
   <defs>
-    <radialGradient id="glow" cx="50%" cy="46%" r="52%">
-      <stop offset="0%" stop-color="#4cc2ff" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#070a0d" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="tile" x1="15%" y1="10%" x2="85%" y2="90%">
-      <stop offset="0%" stop-color="#7ed8ff"/>
-      <stop offset="55%" stop-color="#4cc2ff"/>
-      <stop offset="100%" stop-color="#2f9fd8"/>
+    <!-- warm studio air: cool top-left, peach bottom-right -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d9e4f4"/>
+      <stop offset="0.42" stop-color="#f8f0e7"/>
+      <stop offset="1" stop-color="#fbd7bb"/>
     </linearGradient>
+    <radialGradient id="halo" cx="0.52" cy="0.44" r="0.52">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdeee0"/>
+      <stop offset="1" stop-color="#f1c1ae"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7d8c6" stop-opacity="0"/>
+      <stop offset="1" stop-color="#f3c6b4" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- incoming beams -->
+    <linearGradient id="rayCyan" x1="0" y1="0" x2="1" y2="0.35">
+      <stop offset="0" stop-color="#22bdea" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#22bdea" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rayPeach" x1="1" y1="0" x2="0" y2="0.35">
+      <stop offset="0" stop-color="#f6903f" stop-opacity="0.74"/>
+      <stop offset="1" stop-color="#f6903f" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- the three glass panes, each tilted like the light inside it -->
+    <linearGradient id="pane1" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#9c1e8b"/>
+      <stop offset="0.46" stop-color="#e23f74"/>
+      <stop offset="1" stop-color="#e6df4c"/>
+    </linearGradient>
+    <linearGradient id="pane2" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#17a6e4"/>
+      <stop offset="0.5" stop-color="#e83049"/>
+      <stop offset="1" stop-color="#f9dc45"/>
+    </linearGradient>
+    <linearGradient id="pane3" x1="0.2" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e96c38"/>
+      <stop offset="0.52" stop-color="#f8a542"/>
+      <stop offset="1" stop-color="#fbd4c0"/>
+    </linearGradient>
+
+    <clipPath id="block">
+      <polygon points="176,76 226,76 292,76 352,79 352,384 292,380 226,376 176,374"/>
+    </clipPath>
   </defs>
-  <rect width="512" height="512" fill="#070a0d"/>
-  <rect width="512" height="512" fill="url(#glow)"/>
-  <rect x="86" y="86" width="340" height="340" rx="76" fill="url(#tile)"/>
-  <g fill="#041118">
-    <!-- Bold geometric "C" -->
-    <path d="M236 210c-8-22-27-36-52-36-35 0-58 26-58 66s23 66 58 66c25 0 44-13 52-35h-30c-5 10-12 15-22 15-17 0-28-14-28-46s11-46 28-46c10 0 17 5 22 16h30z"/>
-    <!-- Bold geometric "L" -->
-    <path d="M266 178h30v102h56v24h-86V178z"/>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#halo)"/>
+
+  <!-- light arriving from both sides -->
+  <polygon points="0,60 0,340 220,336" fill="url(#rayCyan)" opacity="0.45"/>
+  <polygon points="0,112 0,296 206,332" fill="url(#rayCyan)"/>
+  <polygon points="512,40 512,300 340,322" fill="url(#rayPeach)" opacity="0.45"/>
+  <polygon points="512,72 512,268 334,320" fill="url(#rayPeach)"/>
+
+  <!-- reflective floor -->
+  <polygon points="0,378 512,358 512,512 0,512" fill="url(#floor)"/>
+
+  <!-- dispersed light fanning out along the floor -->
+  <polygon points="176,374 226,376 46,512 0,512 0,468" fill="#22bdea" opacity="0.26"/>
+  <polygon points="226,376 292,380 132,512 46,512" fill="#e3417c" opacity="0.26"/>
+  <polygon points="292,380 352,384 218,512 132,512" fill="#f8d94a" opacity="0.32"/>
+  <polygon points="0,494 512,404 512,412 0,504" fill="#ffffff" opacity="0.4"/>
+
+  <!-- reflections of the panes, faded into the floor -->
+  <g opacity="0.26">
+    <polygon points="176,374 226,376 214,456 164,454" fill="url(#pane1)"/>
+    <polygon points="226,376 292,380 280,462 214,456" fill="url(#pane2)"/>
+    <polygon points="292,380 352,384 340,466 280,462" fill="url(#pane3)"/>
   </g>
-  <!-- 3 pipeline domain dots: Scene green, Storage amber, Display white -->
-  <g transform="translate(0, 356)">
-    <rect x="160" y="0" width="192" height="28" rx="14" fill="#041118" fill-opacity="0.22"/>
-    <circle cx="196" cy="14" r="8" fill="#57d9a3"/>
-    <circle cx="256" cy="14" r="8" fill="#ffb454"/>
-    <circle cx="316" cy="14" r="8" fill="#e9f1f8"/>
+  <polygon points="176,374 352,384 340,466 164,454" fill="url(#fade)"/>
+
+  <!-- the prism: three panes, slight perspective -->
+  <polygon points="176,76 226,76 226,376 176,374" fill="url(#pane1)"/>
+  <polygon points="226,76 292,76 292,380 226,376" fill="url(#pane2)"/>
+  <polygon points="292,76 352,79 352,384 292,380" fill="url(#pane3)"/>
+
+  <!-- light streaking through the glass -->
+  <g clip-path="url(#block)">
+    <polygon points="150,300 396,118 420,164 174,346" fill="#ffffff" opacity="0.26"/>
+    <polygon points="150,214 380,54 394,82 164,242" fill="#ffffff" opacity="0.16"/>
+    <polygon points="160,424 420,262 444,306 184,468" fill="#ffffff" opacity="0.2"/>
+    <polygon points="176,76 204,76 204,376 176,374" fill="#ffffff" opacity="0.1"/>
   </g>
+
+  <!-- glass edges -->
+  <g fill="none" stroke="#2b1c3d" stroke-opacity="0.4" stroke-width="1.6">
+    <line x1="226" y1="76" x2="226" y2="376"/>
+    <line x1="292" y1="76" x2="292" y2="380"/>
+    <polygon points="176,76 226,76 292,76 352,79 352,384 292,380 226,376 176,374"/>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="2">
+    <line x1="177.5" y1="78" x2="177.5" y2="372"/>
+    <line x1="227.5" y1="78" x2="227.5" y2="374"/>
+    <line x1="293.5" y1="78" x2="293.5" y2="378"/>
+  </g>
+
+  <!-- the bright bottom edge of the glass block -->
+  <polygon points="292,380 352,384 352,394 292,390" fill="#f0813a"/>
+  <polygon points="176,374 226,376 292,380 352,384 352,388 292,384 226,380 176,378" fill="#f6a04c" opacity="0.88"/>
 </svg>

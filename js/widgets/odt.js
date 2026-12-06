@@ -157,6 +157,7 @@
           '<p>' + esc(spec.note) +
           (rrtMode === 'bypass' ? ' <b>(RRT bypassed — >1.0 scene highlights clip hard!)</b>' : '') +
           '<br><span class="odt-nuke-v2">Nuke OCIO v2 Viewer: <code>' + esc(nukeLabel) + '</code></span></p>';
+        if (CL.ui && CL.ui.colorizeTerms) CL.ui.colorizeTerms(honestEl);
       }
 
       function renderStages() {

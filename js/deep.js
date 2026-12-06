@@ -10,17 +10,17 @@
   var STORE_KEY = 'colorlab.deep.v1';
 
   var COL = {
-    bg: '#0b1118',
-    ink: '#e9f1f8',
-    muted: '#8fa2b3',
-    faint: '#5c6f80',
-    grid: 'rgba(255,255,255,0.07)',
-    line: 'rgba(255,255,255,0.16)',
-    green: '#57d9a3',
-    amber: '#ffb454',
-    blue: '#4cc2ff',
-    purple: '#c792ea',
-    red: '#ff6b6b',
+    bg: '#0b0d18',
+    ink: '#edf2ff',
+    muted: '#a1acc8',
+    faint: '#6c7794',
+    grid: 'rgba(170,195,255,0.08)',
+    line: 'rgba(170,195,255,0.18)',
+    green: '#57e8a9',
+    amber: '#ffbe55',
+    blue: '#5ad7ff',
+    purple: '#c792ff',
+    red: '#ff6e6e',
     white: '#ffffff'
   };
 
