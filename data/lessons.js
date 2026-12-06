@@ -166,6 +166,17 @@
             'The numeric readout tells the truth even when an 8-bit preview hides out-of-gamut colors.'
           ],
           check: { q: 'If the preview thumbnail looks okay at a quick glance, why do warnings still matter?', a: 'Different scenes (like bright HDR windows or neon lights) will clip or shift color wherever a curve or gamut mismatch exists.' }
+        },
+        {
+          tag: 'On set', title: 'Before ACES: Why IDT, RRT, and ODT exist (and pre-ACES names)',
+          body: 'The exact acronyms IDT, RRT, and ODT were created by the Academy (AMPAS) specifically for ACES. However, linear compositing workflows used the same physical pipeline long before ACES—just under looser names and with narrow Rec.709 primaries instead of managed wide-gamut matrices.\n\nACES took that classic VFX flow, standardized camera matrices so ARRI/Sony/RED/CGI agree physically, and formally separated the tone map (RRT) from monitor calibration (ODT).',
+          bullets: [
+            'Input decode — ACES: IDT | Legacy Nuke / pre-ACES: Log2Lin, Linearize, or Read 1D LUT (often assumed Rec.709 primaries).',
+            'Working math — ACES: ACEScg (AP1) | Legacy Nuke: Linear Rec.709 ("scene-linear").',
+            'Grade space — ACES: ACEScct | Legacy Nuke: Cineon Log (Lin2Log → Grade → Log2Lin).',
+            'Output look & display — ACES: RRT + ODT | Legacy Nuke / Blender: a single baked Film Emulation / Show LUT (e.g., Kodak 2383 .cube) or plain sRGB Viewer gamma.'
+          ],
+          check: { q: 'What crucial guardrails did ACES add on top of classic pre-ACES linear compositing?', a: 'Standardized camera-to-ACES primary matrices (so wide camera gamuts don’t shift or clip in Rec.709) and modular RRT + ODT output targets across SDR, cinema, and HDR.' }
         }
       ]
     },
@@ -563,10 +574,10 @@
           check: { q: 'When delivering both a 100-nit web SDR cut and a 1,000-nit HDR10 cut, which part of the output pipeline swaps?', a: 'Primarily the ODT (target gamut Rec.709 vs Rec.2020, sRGB vs ST 2084 PQ encoding, and display peak nit scale), while upstream creative grading remains intact.' }
         },
         {
-          tag: 'Math', title: 'The 4 Jobs Inside an ODT (Decoding Nuke’s 27 Viewer Entries)',
-          body: 'Every long entry in Nuke’s Viewer menu simply names four ODT settings packed into one transform: (1) Target gamut matrix (AP1 → Rec.709, P3, or Rec.2020), (2) White-point adaptation (D60 → D65 Bradford vs D60 sim. leaving paper white creamy warm), (3) Surround transfer curve (sRGB ~2.2 web vs BT.709 4.5× toe for Gamma 2.4 broadcast TV vs theater Gamma 2.6 vs PQ), and (4) Peak luminance scaling (48, 100, or 1,000+ nits).',
+          tag: 'Math', title: 'The 4 Jobs Inside an ODT (and why Foundry bundles RRT + ODT)',
+          body: 'Every long entry in Nuke’s Viewer menu simply names four ODT settings packed into one transform: (1) Target gamut matrix (AP1 → Rec.709, P3, or Rec.2020), (2) White-point adaptation (D60 → D65 Bradford vs D60 sim. leaving paper white creamy warm), (3) Surround transfer curve (sRGB ~2.2 web vs BT.709 4.5× toe for Gamma 2.4 broadcast TV vs theater Gamma 2.6 vs PQ), and (4) Peak luminance scaling (48, 100, or 1,000+ nits).\n\nWhy does Foundry bundle RRT + ODT together in Viewer menus? Because in real ACES math, the highlight shoulder itself adapts slightly for target brightness (100-nit SDR vs 1,000-nit HDR). Bundling prevents accidentally pairing an SDR curve with an HDR PQ EOTF. Newer OCIO v2 configs (Nuke 14+/15+) split the menu cleanly into vetted Display + View pairs—and if you ever need manual separation, view Raw (ACES) with custom nodes inside IP.',
           action: { id: 'd60-sim', label: 'Load sRGB (D60 Sim.) in lab ↑' },
-          check: { q: 'Why does Nuke’s "sRGB D60 sim. (ACES)" look noticeably warmer than "sRGB (ACES)"?', a: 'Instead of adapting ACES’s warm D60 white point via Bradford to match your monitor’s D65 white, it preserves D60 white directly inside Rec.709 RGB—putting higher red than blue.' }
+          check: { q: 'Why does Foundry bundle RRT + ODT into one Viewer menu option instead of giving two independent dropdowns?', a: 'Because true SDR vs. HDR shoulders tailor slightly to peak screen nits; bundling vetted View Transforms prevents invalid mismatches, while OCIO v2 exposes vetted Display + View pairs cleanly.' }
         },
         {
           tag: 'On set', title: 'Where Show LUTs (LMT / Nuke IP) Live',

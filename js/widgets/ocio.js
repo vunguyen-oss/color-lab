@@ -674,7 +674,7 @@
         '        </div>',
         '        <div class="nuke-ref-item">',
         '          <div class="nuke-ref-k">Viewer Dropdown &amp; IP Button</div>',
-        '          <p>Never changes pixels in your script—it is only your monitor <b>View Transform</b>, which bundles <b>Tone Map (RRT in ACES, or AgX in Blender) + ODT</b> together. Pick <code>sRGB (ACES)</code> on desktop monitors, <code>Rec.709 (ACES)</code> on Gamma 2.4 TVs, <code>Raw (ACES)</code> when inspecting Z-depth/Normals/alphas, and <code>Log (ACES)</code> to check lifted shadows or film grain. The <b><code>IP</code> (Input Process)</b> button next to it applies a show LMT/CDL node before the View Transform.</p>',
+        '          <p>Never changes pixels in your script—it is only your monitor <b>View Transform</b>, which bundles vetted <b>Tone Map (RRT in ACES, or AgX in Blender) + ODT</b> pairs so artists cannot accidentally mismatch an SDR shoulder with an HDR screen (OCIO v2 splits the UI cleanly into <code>Display</code> + <code>View</code>). Pick <code>sRGB (ACES)</code> on desktop monitors, <code>Rec.709 (ACES)</code> on Gamma 2.4 TVs, <code>Raw (ACES)</code> when inspecting data or testing custom <code>IP</code> looks, and <code>Log (ACES)</code> for shadow/grain checks.</p>',
         '        </div>',
         '        <div class="nuke-ref-item">',
         '          <div class="nuke-ref-k">In-Graph Node Rule</div>',

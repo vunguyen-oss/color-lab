@@ -339,8 +339,8 @@
       blocks.forEach(function (b) { if (b.check) checkTotal++; });
     });
     add(deep, 'teaching modules with depth', teach.length, 12, 0);
-    add(deep, 'total deep cards', deepTotal, 39, 0);
-    add(deep, 'cards with a self-check', checkTotal, 39, 0);
+    add(deep, 'total deep cards', deepTotal, 40, 0);
+    add(deep, 'cards with a self-check', checkTotal, 40, 0);
     add(deep, 'figures wired to content', figTotal, 9, 0);
     add(deep, 'no local absolute paths in copy', JSON.stringify(CL.lessons.content).indexOf('3_Resources') === -1, true, 0);
 
