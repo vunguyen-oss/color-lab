@@ -473,14 +473,14 @@
           check: { q: 'Which two kinds of files do NOT unwind a camera Log curve in their Read IDT?', a: 'Linear EXRs (already linear—Axis 1 is identity), display-encoded sRGB/PQ graphics (undo sRGB gamma or PQ instead of Log), and Raw data passes (bypass both axes).' }
         },
         {
-          tag: 'On set', title: 'Why you never bake a viewing LUT into VFX plates',
-          body: 'On set, a DIT applies a "show LUT" (Look-Up Table) to the director’s monitor so log footage looks finished and cinematic. That LUT is strictly a viewing preview—it must never be permanently baked into the plates handed to VFX.\n\nIf you bake the viewing LUT into the plate, bright highlights get crushed into 0–1 display space and VFX tools can no longer perform clean keying, motion blur, or relighting.',
+          tag: 'On set', title: 'Why VFX uses a Viewer RRT+ODT while outputting raw EXRs (plus Review Dailies)',
+          body: 'Even though compositing always delivers un-tone-mapped scene-linear EXRs (ACES2065-1 / ACEScg) back to étalonage (DI color grading), artists still run a Show LUT (LMT) + RRT + ODT live on their Viewer. Because computer screens clip above 1.0 while scene-linear plates reach 10.0–50.0+, working without the Viewer’s tone curve makes HDR highlights look flat-clipped and prevents judging glows, defocus blooms, alpha edges, and black levels the way they will behave in DI.\n\nReview Dailies (.mov / .mp4) vs. Final EXRs: Directors, supervisors, and clients watch dailies in Frame.io, QuickTime, or Slack—players that do not run live ACES Viewers. So every comp outputs two parallel tracks: clean un-baked linear EXRs strictly for DI/étalonage, and display-baked .mov/.mp4 review dailies (running optional shot CDL + Show LMT + RRT + ODT via Output - sRGB or ACES 1.0 - SDR Video under sRGB - Display) so clients see the exact image you approved on your monitor.',
           bullets: [
-            'Monitor / Show LUT: a temporary viewing preview on set.',
-            'CDL / LMT: reversible scene-referred color look metadata.',
-            'Baked plate: destroys HDR headroom and traps you in display space.'
+            'Comp Viewer (preview only): Visualizes > 1.0 HDR highlights, glows, and black levels under DI’s film shoulder without touching disk pixels.',
+            'Comp → DI / Étalonage (.exr): Strictly un-tone-mapped scene-linear EXR (no RRT, ODT, or viewing LUT baked in).',
+            'Comp → Review Dailies (.mov / .mp4): Display-baked (CDL/LMT + RRT + ODT) so Frame.io and QuickTime match your Nuke Viewer 1:1.'
           ],
-          check: { q: 'What breaks if a viewing LUT is baked into a VFX scan instead of kept as a viewing transform?', a: 'Highlights clip, shadows lock into a display tone curve, and scene-linear compositing math (blur, glow, exposure) stops behaving physically.' }
+          check: { q: 'Why do compositors use an RRT + ODT Viewer when final DI EXRs stay linear—and when should an ODT actually be baked during comp?', a: 'The Viewer lets artists see > 1.0 scene light, blooms, and edges under DI’s filmic curve without altering pixels on disk; baking CDL/LMT + RRT + ODT is only intentional when rendering .mov/.mp4 review dailies for non-OCIO players like QuickTime or Frame.io.' }
         },
         {
           tag: 'Failure mode', title: 'Pin your OCIO / ACES version',
@@ -567,8 +567,8 @@
       ],
       deep: [
         {
-          tag: 'Math', title: 'Why RRT & ODT Are Split (1 Master → N Deliverables)',
-          body: 'Splitting the filmic look (RRT) from monitor calibration (ODT) means studios keep one archived ACES2065-1 / ACEScg master and fan out multiple deliveries cleanly without re-grading for every screen: sRGB (100 nits) for web review, Rec.709 (Broadcast) for television, DCI-P3 for theaters, and Rec.2020 PQ (1,000 nits) for HDR streaming.',
+          tag: 'Math', title: 'Why RRT & ODT Are Split (1 Master → N Deliverables & Review Dailies)',
+          body: 'Splitting the filmic look (RRT) from monitor calibration (ODT) keeps one scene-referred truth end to end. During compositing, RRT + ODT stay preview-only on your Viewer (and get baked only into review .mov/.mp4 dailies for Frame.io or QuickTime), while DI/étalonage receives un-tone-mapped scene-linear EXRs. Once grading finishes, studios archive one un-baked ACES2065-1 EXR Digital Source Master (DSM) and fan out final deliveries cleanly without re-grading: sRGB (100 nits) for web, Rec.709 (Broadcast) for TV, DCI-P3 for theaters, and Rec.2020 PQ (1,000 nits) for HDR streaming.',
           figure: { id: 'odt', caption: 'One scene-referred master + RRT fans out into four distinct hardware ODT deliverables.' },
           action: { id: 'split-master', label: 'Load PQ HDR10 (1,000 nit) in lab ↑' },
           check: { q: 'When delivering both a 100-nit web SDR cut and a 1,000-nit HDR10 cut, which part of the output pipeline swaps?', a: 'Primarily the ODT (target gamut Rec.709 vs Rec.2020, sRGB vs ST 2084 PQ encoding, and display peak nit scale), while upstream creative grading remains intact.' }

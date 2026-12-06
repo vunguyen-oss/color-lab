@@ -674,7 +674,7 @@
         '        </div>',
         '        <div class="nuke-ref-item">',
         '          <div class="nuke-ref-k">Viewer Dropdown &amp; IP Button</div>',
-        '          <p>Never changes pixels in your script—it is only your monitor <b>View Transform</b>, which bundles vetted <b>Tone Map (RRT in ACES, or AgX in Blender) + ODT</b> pairs so artists cannot accidentally mismatch an SDR shoulder with an HDR screen (OCIO v2 splits the UI cleanly into <code>Display</code> + <code>View</code>). Pick <code>sRGB (ACES)</code> on desktop monitors, <code>Rec.709 (ACES)</code> on Gamma 2.4 TVs, <code>Raw (ACES)</code> when inspecting data or testing custom <code>IP</code> looks, and <code>Log (ACES)</code> for shadow/grain checks.</p>',
+        '          <p>Never changes pixels in your script—it is only your monitor <b>View Transform</b>, bundling vetted <b>Tone Map (RRT) + ODT</b> pairs (<code>Display</code> + <code>View</code> in OCIO v2). Because monitors clip above 1.0, running RRT + ODT on your Viewer lets you judge HDR highlights, blurs, blooms, and edges inside DI’s film shoulder without baking into your scene-linear <code>.exr</code> for étalonage—only <b>review <code>.mov/.mp4</code> dailies</b> intentionally bake <code>CDL/LMT + RRT + ODT</code> for QuickTime/Frame.io. Pick <code>Raw</code> when inspecting data or custom <code>IP</code> looks, and <code>Log</code> for shadow/grain checks.</p>',
         '        </div>',
         '        <div class="nuke-ref-item">',
         '          <div class="nuke-ref-k">In-Graph Node Rule</div>',
