@@ -105,7 +105,7 @@
       codec: 'ProRes 4444 XQ / EXR',
       chroma: '4:4:4',
       bits: '12–16 bit',
-      note: 'Preserves full 4:4:4 chroma resolution (no smeared edges) plus high 12–16 bit precision or floating-point EXR highlight headroom for keying and glow.'
+      note: 'Preserves full 4:4:4 chroma resolution (no smeared edges) plus high 12–16 bit precision or floating-point EXR highlight headroom for keying and glow. Clients often pull 4.5K–6K camera plates for Bayer sharpness, camera tracking, and reframe safety while compositing finishes to the show’s 2K DCP delivery spec.'
     },
     archive: {
       job: 'Archive / master',
@@ -165,6 +165,13 @@
         '    <label class="select-label">Pipeline job <select id="codec-job"><option value="delivery">Web / broadcast delivery</option><option value="intermediate">Editorial intermediate</option><option value="vfx">VFX / compositing plate</option><option value="archive">Archive / master</option></select></label>',
         '  </div>',
         '  <div class="codec-card" id="codec-card"></div>',
+        '  <div class="panel-subtitle" style="margin-top:14px">Why clients send 6K plates while VFX often comps at 2K DCP</div>',
+        '  <div class="codec-card">',
+        '    <div class="codec-row"><span>6K Camera Pull (6048×4032)</span><b>24.4M px · ~11× 2K Scope</b></div>',
+        '    <div class="codec-row"><span>4K DCI Finish (4096×2160)</span><b>8.8M px · ~4× 2K DCI</b></div>',
+        '    <div class="codec-row"><span>2K DCP Comp (2048×1080 / 858)</span><b>1.8–2.2M px · 1× baseline</b></div>',
+        '    <p>Cinema cameras shoot 4.5K–6K so 2×2 Bayer debayering, stabilization, 3D camera tracking, and push-ins have extra pixels and clean grain. Most feature films still finish DI at <b>2K DCP</b> (or 4K) so heavy 3D renders and comps run 4×–11× faster cleanly—converting high-res sensor sharpness into crisp 4:4:4 2K pixels. (Important: never downscale to 2K and upscale back to 6K if the delivery spec demands full 6K!)</p>',
+        '  </div>',
         '  <div class="comp-note">No single codec is “best” for every step: each trades file size against decode speed, bit depth precision, and color resolution. Choose the container built to survive what happens next.</div>',
         '</div>'
       ].join('\n');
