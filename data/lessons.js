@@ -171,13 +171,13 @@
     transfer: {
       title: 'Transfer Functions',
       kicker: 'Layer 3 · Encoding',
-      lede: 'A transfer function (often called a transfer curve, gamma curve, or OETF/EOTF) is a mathematical ruler that stretches or squeezes brightness numbers. Changing the ruler changes the numbers stored in a file without changing the actual scene light.',
-      oneSentence: 'Transfer curves (including camera logs and gamma 2.2 / 2.4) pack huge brightness ranges cleanly into limited digital bits—they are storage and monitor calibration tools, not creative color grades.',
+      lede: 'All cameras and 3D renderers compute in flat Linear Light (Gamma 1.0), where doubling photons doubles numbers. Before saving into an 8/10-bit file or sending pixels to a monitor, every workflow runs a "transfer function" (also called a transfer curve, log curve, or gamma curve) to bend brightness numbers so dark details stay smooth and highlights fit.',
+      oneSentence: 'Think of transfer functions as three real-world translators around your Linear (1.0) math core: (1) Gamma 2.2 / sRGB / 2.4 for web files and monitors, (2) Log curves like LogC3 for camera capture & grading, and (3) PQ / HLG for HDR TVs.',
       tryThis: [
-        'Drag the probe to <strong>0.00 stops</strong> (18% middle gray, linear <code>0.18</code>). Which curve produces the highest stored code value, and which produces the lowest?',
-        'Keep <strong>Log x-axis (stops)</strong> checked and see where <strong>sRGB</strong> hits the red <code>clip</code> line (<code>1.0</code>). Notice how much extra highlight range <strong>LogC3</strong> fits before hitting <code>1.0</code>.',
-        'Open the <strong>HDR · PQ / HLG</strong> tab and compare <strong>PQ</strong> at 100 nits vs. 1,000 nits. Notice how 10× more light does not equal 10× the code value because PQ mimics human vision.',
-        'In the <strong>Gamma Number (2.0, 2.2, 2.4)</strong> card below, click between <strong>Encode (1/γ)</strong>, <strong>Decode (γ)</strong>, and <strong>Round-trip</strong> to see what the gamma exponent literally does to curves and shadows.'
+        'Start with the 3-family map above, then look at <strong>sRGB</strong> vs <strong>LogC3</strong> in the curve chart at <strong>0.00 stops (0.18)</strong>: sRGB lifts mid-gray up to 0.461 for standard screens, while LogC3 leaves extra headroom above 1.0 for highlights.',
+        'Keep <strong>Log x-axis (stops)</strong> checked and see where <strong>sRGB</strong> clips at <code>1.0</code>—that is why cameras record in <strong>Log</strong> instead of sRGB or Gamma 2.2.',
+        'Open the <strong>HDR · PQ / HLG</strong> tab and compare <strong>PQ</strong> at 100 nits vs. 1,000 nits for final HDR TV delivery.',
+        'In the <strong>Gamma Number (2.0, 2.2, 2.4)</strong> card below, click the three <strong>Practical cases</strong> buttons to see how Gamma 2.2/2.4 is actually used when loading textures, calibrating monitors, and avoiding "double gamma" mistakes.'
       ],
       quiz: [
         {
@@ -211,14 +211,15 @@
           check: { q: 'Does switching from 8-bit to 10-bit automatically add 2 stops of highlight range?', a: 'No. It gives 4× finer steps (1,024 vs 256) to hold gradients smoothly without banding; the sensor and log curve determine highlight headroom.' }
         },
         {
-          tag: 'Failure mode', title: 'Encode, decode, and display EOTF',
-          body: 'Every transfer function works in a specific direction. Mixing up the direction is one of the most common pipeline mistakes:',
+          tag: 'Practice', title: 'Cheat sheet: when do you apply Log, Gamma 2.2 / 2.4, or Raw (1.0)?',
+          body: 'In Nuke, Houdini, Blender, Unreal, or Resolve, all lighting and compositing math runs in Linear (Gamma 1.0). You only apply transfer functions at the boundaries—when reading a file in, calibrating a monitor, or exporting a final movie:',
           bullets: [
-            'Encode (OETF — Opto-Electronic Transfer Function): camera/software bends scene-linear light into storage codes.',
-            'Decode (inverse OETF): IDT unbends storage codes back into straight scene-linear light.',
-            'Display EOTF (Electro-Optical Transfer Function): the monitor converts display code values back into emitted screen light.'
+            'Color textures (.jpg/.png albedo, web UI): stored in sRGB (~Gamma 1/2.2). Set Input to sRGB so software decodes (^ 2.2) back to Linear 1.0 before shading.',
+            'Data textures (normal maps, roughness, depth, alpha mattes): NOT colors! Keep at Raw / Linear (Gamma 1.0) or decoding will warp 3D surfaces and matte edges.',
+            'Cinema camera footage (.mxf/.r3d): stored in Log (LogC3, LogC4, S-Log3). Set Read tag to that exact Log curve so the IDT unwinds it to Linear 1.0.',
+            'Monitors & Exports: Web/office screens expect sRGB / Gamma 2.2; dim dark-room broadcast TVs expect Rec.709 Gamma 2.4 (BT.1886); HDR TVs expect PQ or HLG.'
           ],
-          check: { q: 'Why does raw LogC3 footage look flat and gray on a normal monitor?', a: 'Because LogC3 values (0.093 black, 0.391 gray) were meant to be decoded back to linear, not fed straight into the monitor’s sRGB EOTF.' }
+          check: { q: 'If you bring a PNG color texture and a PNG roughness map into a 3D renderer, which gets decoded from sRGB (~Gamma 2.2) and which stays Linear/Raw (1.0)?', a: 'The color texture is decoded from sRGB/Gamma 2.2 into Linear 1.0 so colors shade accurately; the roughness/normal/alpha data map stays Raw/Linear (1.0) untouched.' }
         }
       ]
     },

@@ -36,11 +36,31 @@
       var sceneTFs = C.tfList.filter(function (t) { return t.domain === 'scene'; });
 
       var demo = [
+        '<div class="tf-overview">',
+        '  <div class="panel tf-family">',
+        '    <div class="tf-family-tag">1 · Display &amp; Web (Gamma / sRGB)</div>',
+        '    <h3>sRGB · Gamma 2.2 · Rec.709 (2.4)</h3>',
+        '    <p><b>What it is:</b> Power-law brightness curves built around CRT physics and human perception (darks get boosted by <code>~1/2.2</code> in the file; screens darken by <code>~2.2</code> or <code>2.4</code> on playback).</p>',
+        '    <div class="tf-family-use"><b>When used:</b> JPEG/PNG color textures, web video (.mp4), monitor calibration (<b>2.2</b> office vs <b>2.4</b> dark suite). Never used to hold HDR highlights above <code>1.0</code>.</div>',
+        '  </div>',
+        '  <div class="panel tf-family is-log">',
+        '    <div class="tf-family-tag">2 · Camera &amp; Grading (Log Curves)</div>',
+        '    <h3>LogC3 · LogC4 · ACEScct</h3>',
+        '    <p><b>What it is:</b> Logarithmic curves engineered for cinema sensors and grading wheels. Each stop of brightness gets roughly equal bit steps from shadow noise far above white (<code>1.0</code>).</p>',
+        '    <div class="tf-family-use"><b>When used:</b> Recording on set (<code>.mxf</code> ProRes) and driving color wheels (<code>ACEScct</code>). Always decoded back to <b>Linear 1.0</b> inside VFX/3D apps.</div>',
+        '  </div>',
+        '  <div class="panel tf-family is-hdr">',
+        '    <div class="tf-family-tag">3 · HDR TV Delivery (Absolute / Broadcast)</div>',
+        '    <h3>PQ (ST 2084) · HLG</h3>',
+        '    <p><b>What it is:</b> Next-gen display curves built for OLED and HDR TVs. <b>PQ</b> locks every number to exact physical nits (<code>0–10,000</code>); <b>HLG</b> stays backwards-compatible with SDR sets.</p>',
+        '    <div class="tf-family-use"><b>When used:</b> Final HDR10 / Dolby Vision streaming deliverables. Applied strictly at final output (ODT), never for compositing or rendering math.</div>',
+        '  </div>',
+        '</div>',
         '<div class="demo panel transfer-demo">',
         '  <div class="demo-head">',
         '    <div>',
-        '      <div class="label">Interactive · Transfer Curves (Log, sRGB, OETF)</div>',
-        '      <h2>Seven transfer curves encoding the same light</h2>',
+        '      <div class="label">Interactive · All Three Transfer Curve Families</div>',
+        '      <h2>Comparing Log, sRGB (~Gamma 1/2.2), and HDR curves on the same light</h2>',
         '    </div>',
         '    <div class="segmented" id="tf-tabs" role="tablist" aria-label="Curve group">',
         '      <button class="seg active" data-tab="scene" role="tab" aria-selected="true">Scene-linear</button>',
@@ -80,15 +100,21 @@
         '    <div class="table-wrap" id="tf-hdr-table"></div>',
         '  </div>',
 
-        '  <div class="demo-note">The grayscale strips above display each curve’s raw stored code values directly on your sRGB monitor (with no viewing LUT). That is why LogC3 looks pale and flat—log curves are built to store wide brightness safely in files, not to look finished on screen.</div>',
+        '  <div class="demo-note">Notice that <b>sRGB</b> sits almost identically on top of a pure <b>1 / 2.2 gamma power curve</b>—Gamma 2.2 is simply the clean power-formula ancestor of sRGB! The grayscale strips above display each curve’s raw code numbers directly on your sRGB monitor (with no viewing LUT), which is why camera Log curves look pale and flat before an IDT decodes them back to Linear 1.0.</div>',
         '</div>',
         '<div class="demo panel gamma-demo">',
         '  <div class="demo-head">',
         '    <div>',
-        '      <div class="label">Interactive · Gamma Number (2.0, 2.2, 2.4)</div>',
-        '      <h2>What “Gamma 2.2” or “applying a gamma curve” actually means</h2>',
+        '      <div class="label">Interactive · Why “Gamma 2.2 / 2.4” Exists &amp; How It Is Used</div>',
+        '      <h2>Gamma is the power-law member of the transfer-curve family</h2>',
         '    </div>',
         '    <div class="demo-controls"><button class="btn" id="gm-reset">Reset</button></div>',
+        '  </div>',
+        '  <div class="gm-scenarios" id="gm-scenarios">',
+        '    <span class="gm-scenarios-label">Practical cases:</span>',
+        '    <button class="btn btn-small" type="button" data-scn="tex">1. Importing PNG/JPG texture (Encode 1/2.2)</button>',
+        '    <button class="btn btn-small" type="button" data-scn="tv">2. Dark Grading Suite (Monitor Gamma 2.4)</button>',
+        '    <button class="btn btn-small" type="button" data-scn="bug">3. “Double Gamma” bug (2.2 applied twice)</button>',
         '  </div>',
         '  <div class="gamma-controls">',
         '    <div class="segmented" id="gm-presets" role="tablist" aria-label="Gamma presets">',
@@ -677,26 +703,55 @@
         drawGammaPlot();
       }
 
+      var gmScenarioBtns = Array.prototype.slice.call(view.querySelectorAll('#gm-scenarios button[data-scn]'));
+      function clearScenarioActive() {
+        gmScenarioBtns.forEach(function (x) { x.classList.remove('active'); });
+      }
+
       gmPresetBtns.forEach(function (b) {
         b.addEventListener('click', function () {
+          clearScenarioActive();
           gmVal = parseFloat(b.dataset.g);
           renderGammaAll();
         });
       });
       gmDirBtns.forEach(function (b) {
         b.addEventListener('click', function () {
+          clearScenarioActive();
           gmDir = b.dataset.dir;
           renderGammaAll();
         });
       });
       gmSlider.addEventListener('input', function () {
+        clearScenarioActive();
         gmVal = parseFloat(gmSlider.value);
         renderGammaAll();
       });
       gmResetBtn.addEventListener('click', function () {
+        clearScenarioActive();
         gmVal = 2.2;
         gmDir = 'encode';
         renderGammaAll();
+      });
+
+      gmScenarioBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          var scn = b.dataset.scn;
+          gmScenarioBtns.forEach(function (x) { x.classList.toggle('active', x === b); });
+          if (scn === 'tex') {
+            gmVal = 2.2; gmDir = 'encode';
+            renderGammaAll();
+            gmExplainEl.textContent = 'Practical case 1 (Texture / File Save): JPEGs and PNGs store pixels lifted by ~1/2.2 (0.455) so 8-bit darks do not band. In 3D/Comp, set Color textures to “sRGB” (undoes ^2.2 to Linear 1.0); keep Normal/Roughness data maps at “Raw (1.0)”.';
+          } else if (scn === 'tv') {
+            gmVal = 2.4; gmDir = 'decode';
+            renderGammaAll();
+            gmExplainEl.textContent = 'Practical case 2 (Monitor Calibration): A bright office web display targets Gamma 2.2, while a dimly lit broadcast grading suite uses Rec.709 Gamma 2.4 (BT.1886)—giving slightly deeper shadow contrast in dark rooms.';
+          } else if (scn === 'bug') {
+            gmVal = 2.2; gmDir = 'decode';
+            renderGammaAll();
+            gmExplainEl.textContent = 'Practical case 3 (“Double Gamma” Mistake): If your software removes gamma twice (^ 2.2 on linear light) or forgets to apply the viewer display transform, mid-gray 0.18 plunges to 0.023—turning the whole render pitch dark!';
+          }
+        });
       });
 
       // ---- boot ------------------------------------------------------------

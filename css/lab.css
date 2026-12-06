@@ -2098,9 +2098,80 @@ input[type="range"]::-moz-range-thumb {
   overflow-wrap: anywhere;
 }
 
-/* ---- Gamma Power Curve Lab (Module 03) --------------------------------- */
+/* ---- Gamma Power Curve Lab & Big-Picture Overview (Module 03) ---------- */
+
+.tf-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tf-family {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.tf-family-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.tf-family.is-log .tf-family-tag { color: var(--amber); }
+.tf-family.is-hdr .tf-family-tag { color: var(--purple); }
+
+.tf-family h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.tf-family p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.tf-family-use {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+.tf-family-use b { color: var(--text); font-weight: 500; }
 
 .gamma-demo { margin-top: 16px; }
+
+.gm-scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.gm-scenarios-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-right: 4px;
+}
+.gm-scenarios .btn-small.active {
+  border-color: rgba(76, 194, 255, 0.45);
+  background: rgba(76, 194, 255, 0.12);
+  color: #bdeaff;
+}
 
 .gamma-controls {
   display: flex;
@@ -2761,6 +2832,7 @@ input[type="range"]::-moz-range-thumb {
   .readout-panel { position: static; }
   .ocio-layout { grid-template-columns: 1fr; }
   .meta-layout { grid-template-columns: 1fr; }
+  .tf-overview { grid-template-columns: 1fr; }
   .gamma-layout { grid-template-columns: 1fr; }
   .pipe-file-examples { grid-template-columns: 1fr; }
   .tm-bottom { grid-template-columns: 1fr; }
