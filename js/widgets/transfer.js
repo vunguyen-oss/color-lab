@@ -39,8 +39,8 @@
         '<div class="demo panel transfer-demo">',
         '  <div class="demo-head">',
         '    <div>',
-        '      <div class="label">Interactive · Brightness Curves</div>',
-        '      <h2>Seven ways to encode the same light</h2>',
+        '      <div class="label">Interactive · Transfer Curves (Log, sRGB, OETF)</div>',
+        '      <h2>Seven transfer curves encoding the same light</h2>',
         '    </div>',
         '    <div class="segmented" id="tf-tabs" role="tablist" aria-label="Curve group">',
         '      <button class="seg active" data-tab="scene" role="tab" aria-selected="true">Scene-linear</button>',
@@ -81,6 +81,53 @@
         '  </div>',
 
         '  <div class="demo-note">The grayscale strips above display each curve’s raw stored code values directly on your sRGB monitor (with no viewing LUT). That is why LogC3 looks pale and flat—log curves are built to store wide brightness safely in files, not to look finished on screen.</div>',
+        '</div>',
+        '<div class="demo panel gamma-demo">',
+        '  <div class="demo-head">',
+        '    <div>',
+        '      <div class="label">Interactive · Gamma Number (2.0, 2.2, 2.4)</div>',
+        '      <h2>What “Gamma 2.2” or “applying a gamma curve” actually means</h2>',
+        '    </div>',
+        '    <div class="demo-controls"><button class="btn" id="gm-reset">Reset</button></div>',
+        '  </div>',
+        '  <div class="gamma-controls">',
+        '    <div class="segmented" id="gm-presets" role="tablist" aria-label="Gamma presets">',
+        '      <button class="seg" data-g="1.0" role="tab" aria-selected="false">1.0 (Linear)</button>',
+        '      <button class="seg" data-g="1.96" role="tab" aria-selected="false">1.96 (Old Mac)</button>',
+        '      <button class="seg" data-g="2.0" role="tab" aria-selected="false">2.0 (Square)</button>',
+        '      <button class="seg active" data-g="2.2" role="tab" aria-selected="true">2.2 (Web / sRGB)</button>',
+        '      <button class="seg" data-g="2.4" role="tab" aria-selected="false">2.4 (TV / Dark Room)</button>',
+        '    </div>',
+        '    <label class="slider-label">Gamma γ <input type="range" id="gm-gamma" min="0.5" max="3.0" step="0.02" value="2.2"><span id="gm-gamma-val">2.20</span></label>',
+        '  </div>',
+        '  <div class="gamma-subbar">',
+        '    <div class="segmented" id="gm-dir" role="tablist" aria-label="Gamma direction">',
+        '      <button class="seg active" data-dir="encode" role="tab" aria-selected="true">Encode (x ^ 1/γ) · lift darks</button>',
+        '      <button class="seg" data-dir="decode" role="tab" aria-selected="false">Decode (x ^ γ) · darken / screen</button>',
+        '      <button class="seg" data-dir="round" role="tab" aria-selected="false">Round-trip (1/γ then γ) · match 1.0</button>',
+        '    </div>',
+        '  </div>',
+        '  <div class="gamma-layout">',
+        '    <div class="canvas-wrap"><canvas id="gm-plot"></canvas></div>',
+        '    <div class="gamma-side">',
+        '      <div class="gamma-formula">',
+        '        <div class="gamma-eq" id="gm-eq"></div>',
+        '        <div class="gamma-nums" id="gm-nums"></div>',
+        '      </div>',
+        '      <div class="gamma-plates">',
+        '        <div class="pipe-plate-card">',
+        '          <div class="pipe-plate-head"><span>Original image</span><span class="badge ok">1.0 ref</span></div>',
+        '          <div class="canvas-wrap"><canvas id="gm-orig"></canvas></div>',
+        '        </div>',
+        '        <div class="pipe-plate-card">',
+        '          <div class="pipe-plate-head"><span>With gamma applied</span><span class="badge warn" id="gm-badge">1/2.2</span></div>',
+        '          <div class="canvas-wrap"><canvas id="gm-out"></canvas></div>',
+        '        </div>',
+        '      </div>',
+        '      <p class="gamma-explain" id="gm-explain"></p>',
+        '    </div>',
+        '  </div>',
+        '  <div class="demo-note">The <b>gamma number</b> (such as <b>2.2</b> or <b>2.4</b>) is simply a power exponent. Cameras/files encode with the inverse power (<code>x ^ (1/2.2) ≈ x ^ 0.455</code>) to push shadow tones up so bits are not wasted; your monitor’s hardware applies the matching positive power (<code>x ^ 2.2</code> or <code>2.4</code>) back down so the image reaches your eyes accurately. Most “gamma bugs” come from running one half twice without the other.</div>',
         '</div>'
       ].join('\n');
 
@@ -478,9 +525,179 @@
             scenePlot.resize();
             drawScene();
           }
+          gmPlot.resize();
+          drawGammaPlot();
         });
       }
       window.addEventListener('resize', onResize);
+
+      // ---- Gamma Lab -------------------------------------------------------
+      var GW = 220, GH = 124;
+      var gmScene = CL.scenes.ocio(GW, GH);
+      var gmOrigCanvas = view.querySelector('#gm-orig');
+      var gmOutCanvas = view.querySelector('#gm-out');
+      var gmOrigCtx = gmOrigCanvas.getContext('2d');
+      var gmOutCtx = gmOutCanvas.getContext('2d');
+      gmOrigCanvas.width = GW; gmOrigCanvas.height = GH;
+      gmOutCanvas.width = GW; gmOutCanvas.height = GH;
+      var gmOrigImg = gmOrigCtx.createImageData(GW, GH);
+      var gmOutImg = gmOutCtx.createImageData(GW, GH);
+
+      var gmBaseSrgb = new Uint8Array(GW * GH * 3);
+      for (var gi = 0; gi < GW * GH; gi++) {
+        var gmSdr = C.toneMap([gmScene[gi * 3], gmScene[gi * 3 + 1], gmScene[gi * 3 + 2]], 'aces');
+        var gmMapped = C.gamutMapSRGBImage(gmSdr).rgb;
+        var gR = Math.round(C.srgb.encode(C.clamp(gmMapped[0], 0, 1)) * 255);
+        var gG = Math.round(C.srgb.encode(C.clamp(gmMapped[1], 0, 1)) * 255);
+        var gB = Math.round(C.srgb.encode(C.clamp(gmMapped[2], 0, 1)) * 255);
+        gmBaseSrgb[gi * 3] = gR;
+        gmBaseSrgb[gi * 3 + 1] = gG;
+        gmBaseSrgb[gi * 3 + 2] = gB;
+        gmOrigImg.data[gi * 4] = gR;
+        gmOrigImg.data[gi * 4 + 1] = gG;
+        gmOrigImg.data[gi * 4 + 2] = gB;
+        gmOrigImg.data[gi * 4 + 3] = 255;
+      }
+      gmOrigCtx.putImageData(gmOrigImg, 0, 0);
+
+      var gmPlot = new CL.Plot(view.querySelector('#gm-plot'), { aspect: 0.72, margin: { l: 50, r: 18, t: 18, b: 42 } });
+      var gmPresetBtns = Array.prototype.slice.call(view.querySelectorAll('#gm-presets .seg'));
+      var gmDirBtns = Array.prototype.slice.call(view.querySelectorAll('#gm-dir .seg'));
+      var gmSlider = view.querySelector('#gm-gamma');
+      var gmValEl = view.querySelector('#gm-gamma-val');
+      var gmEqEl = view.querySelector('#gm-eq');
+      var gmNumsEl = view.querySelector('#gm-nums');
+      var gmBadgeEl = view.querySelector('#gm-badge');
+      var gmExplainEl = view.querySelector('#gm-explain');
+      var gmResetBtn = view.querySelector('#gm-reset');
+
+      var gmVal = 2.2;
+      var gmDir = 'encode';
+
+      function gmExp() {
+        if (gmDir === 'round') return 1;
+        return gmDir === 'encode' ? 1 / gmVal : gmVal;
+      }
+
+      function drawGammaPlot() {
+        var p = gmPlot;
+        p.clear();
+        p.setScales({ xMin: 0, xMax: 1, yMin: 0, yMax: 1, xLog: false, yLog: false });
+        p.grid({
+          xTicks: [0, 0.18, 0.5, 1],
+          yTicks: [0, 0.25, 0.5, 0.75, 1],
+          xFormat: function (v) { return v === 0 ? '0' : v === 0.18 ? '0.18' : v === 0.5 ? '0.5' : '1'; },
+          yFormat: function (v) { return v === 0 ? '0' : v === 1 ? '1' : v.toFixed(2); },
+          xLabel: 'input signal (0 – 1)',
+          yLabel: 'output = input ^ power'
+        });
+
+        p.line([[0, 0], [1, 1]], { color: 'rgba(233,241,248,0.22)', width: 1.2, dash: [4, 4] });
+        p.vline(0.18, { color: 'rgba(233,241,248,0.18)', dash: [2, 3], label: '18%' });
+
+        var makeCurve = function (exp) {
+          var pts = [];
+          for (var j = 0; j <= 160; j++) {
+            var x = j / 160;
+            pts.push([x, Math.pow(x, exp)]);
+          }
+          return pts;
+        };
+
+        if (gmDir === 'round') {
+          p.line(makeCurve(1 / gmVal), { color: '#ffb454', width: 1.3, alpha: 0.45, dash: [4, 3] });
+          p.line(makeCurve(gmVal), { color: '#c792ea', width: 1.3, alpha: 0.45, dash: [4, 3] });
+          p.line([[0, 0], [1, 1]], { color: '#57d9a3', width: 2.8 });
+          p.dot(0.18, 0.18, { color: '#57d9a3', r: 4.5 });
+        } else {
+          var partner = gmDir === 'encode' ? gmVal : 1 / gmVal;
+          var mainExp = gmExp();
+          var col = gmDir === 'encode' ? '#ffb454' : '#c792ea';
+          p.line(makeCurve(partner), { color: 'rgba(233,241,248,0.2)', width: 1.2, dash: [3, 4] });
+          p.line(makeCurve(mainExp), { color: col, width: 2.8 });
+          var y18 = Math.pow(0.18, mainExp);
+          p.dot(0.18, y18, { color: col, r: 4.5 });
+        }
+        p.border();
+      }
+
+      function renderGammaAll() {
+        var exp = gmExp();
+        gmValEl.textContent = gmVal.toFixed(2);
+        gmSlider.value = gmVal;
+
+        gmPresetBtns.forEach(function (b) {
+          var match = Math.abs(parseFloat(b.dataset.g) - gmVal) < 0.015;
+          b.classList.toggle('active', match);
+          b.setAttribute('aria-selected', match ? 'true' : 'false');
+        });
+        gmDirBtns.forEach(function (b) {
+          var on = b.dataset.dir === gmDir;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        var y18 = Math.pow(0.18, exp);
+        if (gmDir === 'round') {
+          gmEqEl.textContent = 'out = (in ^ 1/' + gmVal.toFixed(2) + ') ^ ' + gmVal.toFixed(2) + ' = in';
+          gmNumsEl.textContent = '18% light (0.180) → file ' + Math.pow(0.18, 1 / gmVal).toFixed(3) + ' → display 0.180 (matched)';
+          gmBadgeEl.className = 'badge ok';
+          gmBadgeEl.textContent = 'Matches 1.0';
+          gmExplainEl.textContent = 'Encode lifts dark values upward (1/' + gmVal.toFixed(2) + ' = ' + (1 / gmVal).toFixed(3) + '), and your monitor pushes them right back down by ^' + gmVal.toFixed(2) + '. Because they are exact opposites, they cancel cleanly back to linear truth.';
+        } else if (gmDir === 'encode') {
+          gmEqEl.textContent = 'out = in ^ (1 / ' + gmVal.toFixed(2) + ') = in ^ ' + exp.toFixed(3);
+          gmNumsEl.textContent = '18% light (0.180) lifted → ' + y18.toFixed(3) + ' stored';
+          gmBadgeEl.className = Math.abs(gmVal - 1) < 0.02 ? 'badge ok' : 'badge warn';
+          gmBadgeEl.textContent = 'x ^ ' + exp.toFixed(2);
+          gmExplainEl.textContent = Math.abs(gmVal - 1) < 0.02
+            ? 'Gamma 1.0 (linear): exponent is 1.0, so input equals output unchanged.'
+            : (gmVal > 1
+              ? 'An encoding gamma curve raises values to a power below 1 (' + exp.toFixed(3) + '). The curve bows UP—lifting dark shadow details so fewer bits band in an 8-bit file. Applied onto an already bright image, it washes midtones pale.'
+              : 'When γ < 1, inverting it gives exponent > 1, bowing DOWN and darkening midtones.');
+        } else {
+          gmEqEl.textContent = 'out = in ^ ' + gmVal.toFixed(2);
+          gmNumsEl.textContent = '0.459 (file gray) ^ ' + gmVal.toFixed(2) + ' = ' + Math.pow(0.459, gmVal).toFixed(3) + '  |  0.180 ^ ' + gmVal.toFixed(2) + ' = ' + y18.toFixed(3);
+          gmBadgeEl.className = Math.abs(gmVal - 1) < 0.02 ? 'badge ok' : 'badge warn';
+          gmBadgeEl.textContent = 'x ^ ' + gmVal.toFixed(2);
+          gmExplainEl.textContent = Math.abs(gmVal - 2.4) < 0.05
+            ? 'Gamma 2.4 is the dark-room broadcast TV monitor standard (BT.1886): slightly steeper shadow crunch than 2.2 so blacks look rich in a dim grading theater.'
+            : (Math.abs(gmVal - 2.2) < 0.05
+              ? 'Gamma 2.2 is the standard web/desktop display power curve (EOTF): it bends signal values DOWN to restore physical light—and explains why accidentally applying “gamma 2.2” twice crushes images dark.'
+              : 'Decoding gamma bends numbers DOWN (x ^ ' + gmVal.toFixed(2) + '). Higher gamma numbers create darker midtones and deeper shadow contrast.');
+        }
+
+        var dOut = gmOutImg.data;
+        for (var p = 0; p < GW * GH; p++) {
+          dOut[p * 4]     = Math.round(Math.pow(gmBaseSrgb[p * 3] / 255, exp) * 255);
+          dOut[p * 4 + 1] = Math.round(Math.pow(gmBaseSrgb[p * 3 + 1] / 255, exp) * 255);
+          dOut[p * 4 + 2] = Math.round(Math.pow(gmBaseSrgb[p * 3 + 2] / 255, exp) * 255);
+          dOut[p * 4 + 3] = 255;
+        }
+        gmOutCtx.putImageData(gmOutImg, 0, 0);
+        drawGammaPlot();
+      }
+
+      gmPresetBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          gmVal = parseFloat(b.dataset.g);
+          renderGammaAll();
+        });
+      });
+      gmDirBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          gmDir = b.dataset.dir;
+          renderGammaAll();
+        });
+      });
+      gmSlider.addEventListener('input', function () {
+        gmVal = parseFloat(gmSlider.value);
+        renderGammaAll();
+      });
+      gmResetBtn.addEventListener('click', function () {
+        gmVal = 2.2;
+        gmDir = 'encode';
+        renderGammaAll();
+      });
 
       // ---- boot ------------------------------------------------------------
       updateProbe();
@@ -490,6 +707,7 @@
       drawScene();
       drawPQ();
       drawHLG();
+      renderGammaAll();
       if (new URLSearchParams(location.search).get('tab') === 'hdr') setTab('hdr');
 
       return function cleanup() {

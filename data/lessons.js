@@ -171,12 +171,13 @@
     transfer: {
       title: 'Transfer Functions',
       kicker: 'Layer 3 · Encoding',
-      lede: 'A transfer function is a mathematical ruler that stretches or squeezes brightness numbers. Changing the ruler changes the numbers stored in a file without changing the actual scene light.',
-      oneSentence: 'Transfer functions exist so cameras and displays can pack huge brightness ranges into limited digital steps (bits) cleanly; they are storage and signal tools, not creative color grades.',
+      lede: 'A transfer function (often called a transfer curve, gamma curve, or OETF/EOTF) is a mathematical ruler that stretches or squeezes brightness numbers. Changing the ruler changes the numbers stored in a file without changing the actual scene light.',
+      oneSentence: 'Transfer curves (including camera logs and gamma 2.2 / 2.4) pack huge brightness ranges cleanly into limited digital bits—they are storage and monitor calibration tools, not creative color grades.',
       tryThis: [
         'Drag the probe to <strong>0.00 stops</strong> (18% middle gray, linear <code>0.18</code>). Which curve produces the highest stored code value, and which produces the lowest?',
         'Keep <strong>Log x-axis (stops)</strong> checked and see where <strong>sRGB</strong> hits the red <code>clip</code> line (<code>1.0</code>). Notice how much extra highlight range <strong>LogC3</strong> fits before hitting <code>1.0</code>.',
-        'Open the <strong>HDR · PQ / HLG</strong> tab and compare <strong>PQ</strong> at 100 nits vs. 1,000 nits. Notice how 10× more light does not equal 10× the code value because PQ mimics human vision.'
+        'Open the <strong>HDR · PQ / HLG</strong> tab and compare <strong>PQ</strong> at 100 nits vs. 1,000 nits. Notice how 10× more light does not equal 10× the code value because PQ mimics human vision.',
+        'In the <strong>Gamma Number (2.0, 2.2, 2.4)</strong> card below, click between <strong>Encode (1/γ)</strong>, <strong>Decode (γ)</strong>, and <strong>Round-trip</strong> to see what the gamma exponent literally does to curves and shadows.'
       ],
       quiz: [
         {
