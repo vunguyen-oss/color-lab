@@ -781,6 +781,64 @@
     text(ctx, 'Notice the RRT only runs ONCE; each ODT adapts that rendered image for its physical monitor.', 48, 326, COL.faint, '11px monospace');
   };
 
+  // 10. Log Shaper Sandwich inside a linear Nuke comp
+  FIGS.shaper = function (ctx, W, H) {
+    frame(ctx, W, H, 'Why Log-wrapped LMTs do NOT ruin scene-linear compositing');
+
+    // Outer dashed container for the single OCIOLookTransform / IP sandwich node
+    ctx.save();
+    ctx.strokeStyle = hexA(COL.amber, 0.5);
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, 212, 76, 476, 174, 12);
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, 'INSIDE ONE LMT / LOOK NODE (SHAPER SANDWICH)', 230, 96, COL.amber, 'bold 11px monospace');
+
+    var boxes = [
+      { x: 34, y: 120, w: 146, h: 98, col: COL.blue, title: 'Nuke Comp', sub: 'Linear ACEScg', v1: 'Blur / Merge /', v2: 'Defocus [16,12,8]' },
+      { x: 228, y: 116, w: 132, h: 106, col: COL.amber, title: '1. Log In', sub: 'ACEScct shaper', v1: 'Squeezes HDR', v2: '[16] → [0.78]' },
+      { x: 384, y: 116, w: 132, h: 106, col: COL.purple, title: '2. 3D .cube', sub: 'DOMAIN [0..1]', v1: 'Reads grid safely', v2: 'Zero clip!' },
+      { x: 540, y: 116, w: 132, h: 106, col: COL.amber, title: '3. Log Out', sub: 'Back to ACEScg', v1: 'Restores HDR', v2: '[0.78] → [~16]' },
+      { x: 720, y: 120, w: 146, h: 98, col: COL.green, title: 'Out / Viewer', sub: 'STILL ACEScg!', v1: 'HDR intact →', v2: 'Viewer RRT+ODT' }
+    ];
+
+    boxes.forEach(function (b, idx) {
+      ctx.fillStyle = hexA(b.col, 0.09);
+      roundRect(ctx, b.x, b.y, b.w, b.h, 8); ctx.fill();
+      ctx.strokeStyle = hexA(b.col, 0.6); ctx.lineWidth = 1.4;
+      roundRect(ctx, b.x, b.y, b.w, b.h, 8); ctx.stroke();
+
+      text(ctx, b.title, b.x + 12, b.y + 24, COL.ink, 'bold 12px monospace');
+      text(ctx, b.sub, b.x + 12, b.y + 42, b.col, '10.5px monospace');
+      text(ctx, b.v1, b.x + 12, b.y + 66, COL.muted, '10.5px monospace');
+      text(ctx, b.v2, b.x + 12, b.y + 84, COL.ink, '10.5px monospace');
+
+      if (idx < boxes.length - 1) {
+        var nx = boxes[idx + 1].x;
+        var ax1 = b.x + b.w + 4;
+        var ax2 = nx - 6;
+        var ay = b.y + b.h / 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(ax1, ay);
+        ctx.lineTo(ax2, ay);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.beginPath();
+        ctx.moveTo(ax2 + 4, ay);
+        ctx.lineTo(ax2 - 4, ay - 4);
+        ctx.lineTo(ax2 - 4, ay + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+
+    text(ctx, 'Rule: Comping happens strictly outside the sandwich (or Viewer IP runs it preview-only so EXRs stay un-baked).', 34, 294, COL.faint, '11px monospace');
+    text(ctx, 'Pixels leave step 3 back in unbounded linear light—Blur, Glow, and HDR highlight stops stay intact.', 34, 314, COL.faint, '11px monospace');
+  };
+
   CL.deep = {
     render: render,
     paint: paint,

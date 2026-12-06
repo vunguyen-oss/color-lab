@@ -1023,6 +1023,241 @@
     decode: function (y) { return y; }
   };
 
+  // -------------------------------------------------------------------------
+  // Look-Up Tables (1D / 3D .cube presets & Log Shaper Sandwich)
+  // -------------------------------------------------------------------------
+  function build1DLut(fn, size) {
+    var n = size || 33;
+    var arr = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      var u = i / (n - 1);
+      var out = fn([u, u, u]);
+      arr[i * 3] = out[0];
+      arr[i * 3 + 1] = out[1];
+      arr[i * 3 + 2] = out[2];
+    }
+    return { size: n, data: arr };
+  }
+
+  function sample1DLut(lut, rgb) {
+    var n = lut.size;
+    var d = lut.data;
+    var out = [0, 0, 0];
+    for (var ch = 0; ch < 3; ch++) {
+      var x = clamp(rgb[ch], 0, 1) * (n - 1);
+      var i0 = Math.floor(x);
+      var i1 = Math.min(n - 1, i0 + 1);
+      var t = x - i0;
+      var v0 = d[i0 * 3 + ch];
+      var v1 = d[i1 * 3 + ch];
+      out[ch] = v0 + (v1 - v0) * t;
+    }
+    return out;
+  }
+
+  function build3DLut(fn, size) {
+    var n = size || 17;
+    var arr = new Float32Array(n * n * n * 3);
+    var idx = 0;
+    // Standard .cube order: R varies fastest, then G, then B
+    for (var b = 0; b < n; b++) {
+      var fb = b / (n - 1);
+      for (var g = 0; g < n; g++) {
+        var fg = g / (n - 1);
+        for (var r = 0; r < n; r++) {
+          var fr = r / (n - 1);
+          var out = fn([fr, fg, fb]);
+          arr[idx++] = out[0];
+          arr[idx++] = out[1];
+          arr[idx++] = out[2];
+        }
+      }
+    }
+    return { size: n, data: arr };
+  }
+
+  function sample3DLut(lut, rgb) {
+    var n = lut.size;
+    var d = lut.data;
+    var rx = clamp(rgb[0], 0, 1) * (n - 1);
+    var gx = clamp(rgb[1], 0, 1) * (n - 1);
+    var bx = clamp(rgb[2], 0, 1) * (n - 1);
+    var r0 = Math.floor(rx), r1 = Math.min(n - 1, r0 + 1), fr = rx - r0;
+    var g0 = Math.floor(gx), g1 = Math.min(n - 1, g0 + 1), fg = gx - g0;
+    var b0 = Math.floor(bx), b1 = Math.min(n - 1, b0 + 1), fb = bx - b0;
+
+    function at(r, g, b) {
+      return ((b * n + g) * n + r) * 3;
+    }
+    var i000 = at(r0, g0, b0), i100 = at(r1, g0, b0);
+    var i010 = at(r0, g1, b0), i110 = at(r1, g1, b0);
+    var i001 = at(r0, g0, b1), i101 = at(r1, g0, b1);
+    var i011 = at(r0, g1, b1), i111 = at(r1, g1, b1);
+
+    var out = [0, 0, 0];
+    for (var ch = 0; ch < 3; ch++) {
+      var c00 = d[i000 + ch] + (d[i100 + ch] - d[i000 + ch]) * fr;
+      var c10 = d[i010 + ch] + (d[i110 + ch] - d[i010 + ch]) * fr;
+      var c01 = d[i001 + ch] + (d[i101 + ch] - d[i001 + ch]) * fr;
+      var c11 = d[i011 + ch] + (d[i111 + ch] - d[i011 + ch]) * fr;
+      var c0 = c00 + (c10 - c00) * fg;
+      var c1 = c01 + (c11 - c01) * fg;
+      out[ch] = c0 + (c1 - c0) * fb;
+    }
+    return out;
+  }
+
+  function sContrastAroundGray(v, strength) {
+    var x = clamp(v, 0, 1);
+    var p = 0.4136; // ACEScct(0.18)
+    var norm = x <= p ? (x / p) : ((x - p) / (1 - p));
+    return x <= p
+      ? p * Math.pow(norm, strength)
+      : p + (1 - p) * (1 - Math.pow(1 - norm, strength));
+  }
+
+  var LUT_PRESETS = [
+    {
+      id: 'oned_contrast',
+      dim: 1,
+      displayBaked: false,
+      label: '1D S-Contrast (.cube)',
+      short: '1D Curve (33×1)',
+      cubeHeader: 'LUT_1D_SIZE 33',
+      nukeNode: 'ACEScg → ACEScct → OCIOFileTransform (1D .cube) → ACEScg',
+      note: 'Bends brightness along one shared curve per R, G, B channel. Never shifts hues or mixes channels, so it cannot do split-toning.'
+    },
+    {
+      id: 'lmt_show',
+      dim: 3,
+      displayBaked: false,
+      label: '3D Show Look · LMT (.cube)',
+      short: '3D LMT (17×17×17)',
+      cubeHeader: 'LUT_3D_SIZE 17',
+      nukeNode: 'ACEScg → ACEScct → OCIOFileTransform (3D LMT .cube) → ACEScg',
+      note: 'True 3D cube: cools shadows teal-slate and warms sunlit highlights golden while staying anchored at mid-gray—impossible in any 1D LUT.'
+    },
+    {
+      id: 'kodak_2383',
+      dim: 3,
+      displayBaked: true,
+      label: '3D Show Print LUT · 2383-Style',
+      short: '3D Display LUT (2383)',
+      cubeHeader: 'LUT_3D_SIZE 17  # Look + S-curve + Rec.709 ODT',
+      nukeNode: 'Log / ACEScct [0..1] → OCIOFileTransform (2383 .cube) → Monitor',
+      note: 'Classic pre-ACES Display LUT: bundles creative print palette + film shoulder (RRT) + Rec.709 screen gamma into one 0..1 cube (output is display-referred!).'
+    }
+  ];
+
+  var LUT_PRESET_MAP = {};
+  LUT_PRESETS.forEach(function (p) { LUT_PRESET_MAP[p.id] = p; });
+
+  var LUT_CACHES = null;
+  function ensureLutTables() {
+    if (LUT_CACHES) return LUT_CACHES;
+    var l1 = build1DLut(function (rgb) {
+      return rgb.map(function (v) { return sContrastAroundGray(v, 1.32); });
+    }, 33);
+    var lShow = build3DLut(function (rgb) {
+      var c0 = sContrastAroundGray(rgb[0], 1.16);
+      var c1 = sContrastAroundGray(rgb[1], 1.16);
+      var c2 = sContrastAroundGray(rgb[2], 1.16);
+      var y = 0.2722 * c0 + 0.6741 * c1 + 0.0537 * c2;
+      var sh = y < 0.38 ? Math.pow((0.38 - y) / 0.38, 1.45) : 0;
+      var hi = y > 0.56 ? Math.pow((y - 0.56) / 0.44, 1.25) : 0;
+      // Split-tone cool cyan shadows, warm golden highlights, richer foliage greens
+      var grn = Math.max(0, c1 - Math.max(c0, c2));
+      var r = c0 - 0.038 * sh + 0.042 * hi - 0.045 * grn;
+      var g = c1 + 0.010 * sh + 0.012 * hi;
+      var b = c2 + 0.050 * sh - 0.048 * hi + 0.032 * grn;
+      return [clamp(r, 0, 1), clamp(g, 0, 1), clamp(b, 0, 1)];
+    }, 17);
+    var l2383 = build3DLut(function (rgb) {
+      // Treat [0..1] input as ACEScct log, tint mid/shadows filmic, then bake RRT + ODT
+      var ap1 = [
+        ACEScct.decode(rgb[0]),
+        ACEScct.decode(rgb[1]),
+        ACEScct.decode(rgb[2])
+      ];
+      // Classic print emulsion crosstalk (richer reds, cooler shadows, clean blues)
+      var mx = [
+        ap1[0] * 1.05 - ap1[1] * 0.03 + ap1[2] * 0.01,
+        ap1[1] * 1.01 - ap1[0] * 0.02 + ap1[2] * 0.02,
+        ap1[2] * 1.02 - ap1[0] * 0.04 + ap1[1] * 0.02
+      ];
+      mx = [Math.max(0, mx[0]), Math.max(0, mx[1]), Math.max(0, mx[2])];
+      var rrt = safeRrtFit(mx);
+      var rec = mat3Apply(HILL_OUTPUT, rrt);
+      var y = 0.2126 * rec[0] + 0.7152 * rec[1] + 0.0722 * rec[2];
+      var toe = y < 0.08 ? (0.08 - y) / 0.08 : 0;
+      rec[0] = clamp(rec[0] * 0.99 - 0.008 * toe, 0, 1);
+      rec[1] = clamp(rec[1] * 1.00 - 0.002 * toe, 0, 1);
+      rec[2] = clamp(rec[2] * 0.97 + 0.014 * toe, 0, 1);
+      return [
+        sRGB.encode(rec[0]),
+        sRGB.encode(rec[1]),
+        sRGB.encode(rec[2])
+      ];
+    }, 17);
+    LUT_CACHES = { oned_contrast: l1, lmt_show: lShow, kodak_2383: l2383 };
+    return LUT_CACHES;
+  }
+
+  function sampleLutPreset(presetId, rgb01) {
+    var tables = ensureLutTables();
+    var p = LUT_PRESET_MAP[presetId] || LUT_PRESET_MAP.lmt_show;
+    var tab = tables[p.id];
+    return p.dim === 1 ? sample1DLut(tab, rgb01) : sample3DLut(tab, rgb01);
+  }
+
+  function evalLutChain(ap1Rgb, opts) {
+    opts = opts || {};
+    var p = LUT_PRESET_MAP[opts.presetId] || LUT_PRESET_MAP.lmt_show;
+    var wrap = opts.wrapMode === 'clip' ? 'clip' : 'shaper';
+    var gain = Math.pow(2, opts.exposure || 0);
+    var compIn = [ap1Rgb[0] * gain, ap1Rgb[1] * gain, ap1Rgb[2] * gain];
+
+    var rawIn = wrap === 'shaper'
+      ? [ACEScct.encode(compIn[0]), ACEScct.encode(compIn[1]), ACEScct.encode(compIn[2])]
+      : compIn.slice();
+
+    var clipped = rawIn[0] > 1.0001 || rawIn[1] > 1.0001 || rawIn[2] > 1.0001 ||
+                  rawIn[0] < -0.0001 || rawIn[1] < -0.0001 || rawIn[2] < -0.0001;
+    var lutIn = [clamp(rawIn[0], 0, 1), clamp(rawIn[1], 0, 1), clamp(rawIn[2], 0, 1)];
+    var lutOut = sampleLutPreset(p.id, lutIn);
+
+    var compOut, viewerOut;
+    if (p.displayBaked) {
+      // 2383-style LUT already outputs Rec.709/sRGB display code values [0..1]
+      compOut = lutOut.slice();
+      viewerOut = lutOut.slice();
+    } else if (wrap === 'shaper') {
+      // Full Shaper Sandwich: ACEScg -> ACEScct -> .cube -> back to linear ACEScg!
+      compOut = [
+        ACEScct.decode(lutOut[0]),
+        ACEScct.decode(lutOut[1]),
+        ACEScct.decode(lutOut[2])
+      ];
+      viewerOut = applyODT(rrtOnly(compOut, 'aces'), 'srgb').rgb;
+    } else {
+      // Buggy direct linear feed into a 0..1 LUT without un-log shaper
+      compOut = lutOut.slice();
+      viewerOut = applyODT(rrtOnly(compOut, 'aces'), 'srgb').rgb;
+    }
+
+    return {
+      preset: p,
+      wrapMode: wrap,
+      compIn: compIn,
+      rawIn: rawIn,
+      lutIn: lutIn,
+      lutOut: lutOut,
+      compOut: compOut,
+      viewerOut: viewerOut,
+      clipped: clipped
+    };
+  }
+
   return {
     // math helpers
     clamp: clamp,
@@ -1083,6 +1318,13 @@
     },
     cdl: cdl,
     awg3: AWG3,
+    lut: {
+      list: LUT_PRESETS,
+      byId: function (id) { return LUT_PRESET_MAP[id] || LUT_PRESET_MAP.lmt_show; },
+      table: function (id) { return ensureLutTables()[id]; },
+      sample: sampleLutPreset,
+      eval: evalLutChain
+    },
     pipeline: {
       order: PIPELINE_ORDER,
       probes: PIPELINE_PROBES,

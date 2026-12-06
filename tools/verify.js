@@ -297,6 +297,20 @@ check('Every ODT target exposes Nuke v2 + Bypass Viewer labels',
       (t.id === 'missing' || (t.nukeV2.indexOf(' - Display)') !== -1 && t.nukeV2Bypass.indexOf('Un-tone-mapped (') === 0));
   }), true, 0);
 
+console.log('\n== LUTs (1D, 3D & Shaper Sandwich) ==');
+check('1D S-contrast cube anchors 18% gray cleanly',
+  CL.lut.eval([0.18, 0.18, 0.18], { presetId: 'oned_contrast', wrapMode: 'shaper' }).compOut,
+  [0.18, 0.18, 0.18], 1e-3);
+const onedCol = CL.lut.sample('oned_contrast', [0.25, 0.65, 0.25]);
+check('1D LUT has zero channel crosstalk', Math.abs(onedCol[0] - onedCol[2]) < 1e-6, true, 0);
+const showSh = CL.lut.sample('lmt_show', [0.22, 0.22, 0.22]);
+check('3D Show Look cools shadows (B > R)', showSh[2] > showSh[0], true, 0);
+const lmtWrap = CL.lut.eval([16, 12, 8], { presetId: 'lmt_show', wrapMode: 'shaper' });
+const lmtClip = CL.lut.eval([16, 12, 8], { presetId: 'lmt_show', wrapMode: 'clip' });
+check('Log Shaper Sandwich keeps HDR > 1.0 intact without clip', !lmtWrap.clipped && lmtWrap.compOut[0] > 8.0, true, 0);
+check('Raw Linear Direct clips HDR highlights at DOMAIN_MAX 1.0', lmtClip.clipped && lmtClip.lutIn[0] === 1.0, true, 0);
+check('3D 17^3 cube stores exact 14739 floats', CL.lut.table('kodak_2383').data.length, 17 * 17 * 17 * 3, 0);
+
 console.log('\n== Summary ==');
 console.log(`PASS ${pass}   FAIL ${fail}`);
 if (fail) {

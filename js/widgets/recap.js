@@ -879,7 +879,7 @@
       function renderDashboard() {
         var progress = CL.app && CL.app.getProgress ? CL.app.getProgress() : {};
         var quiz = readQuiz();
-        var modules = CL.lessons.modules;
+        var modules = CL.lessons.modules.filter(function (m) { return !m.isRef; });
         var done = modules.filter(function (m) { return progress[m.id]; }).length;
         var best = quiz.best || 0;
         var last = quiz.last || null;

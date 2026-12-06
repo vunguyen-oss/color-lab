@@ -199,7 +199,7 @@ class CDP {
     } else if (cmd === 'check') {
       await cdp.send('Log.enable');
       const routes = [];
-      for (const hash of ['#/pipeline', '#/light', '#/vision', '#/transfer', '#/spaces', '#/two-axes', '#/ocio', '#/tonemap', '#/odt', '#/grade', '#/sensor', '#/compress', '#/selftest', '#/recap', '#/pipeline']) {
+      for (const hash of ['#/pipeline', '#/light', '#/vision', '#/transfer', '#/spaces', '#/two-axes', '#/ocio', '#/tonemap', '#/odt', '#/grade', '#/sensor', '#/compress', '#/lut', '#/selftest', '#/recap', '#/pipeline']) {
         await cdp.eval(`location.hash = ${JSON.stringify(hash)}`);
         await sleep(1000);
         routes.push(await cdp.eval(`(() => {

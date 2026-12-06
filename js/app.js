@@ -119,7 +119,7 @@
         var done = progress[id];
         var soon = m.status === 'soon';
         html += '<a class="nav-item' + (done ? ' done' : '') + (soon ? ' soon' : '') + '" href="#/' + m.id + '" data-route="' + m.id + '">' +
-          '<span class="nav-num">' + String(m.num).padStart(2, '0') + '</span>' +
+          '<span class="nav-num">' + esc(m.numLabel || String(m.num).padStart(2, '0')) + '</span>' +
           '<span class="nav-title">' + esc(m.title) + '</span>' +
           '<span class="nav-status">' + (done ? '✓' : soon ? 'soon' : '') + '</span>' +
           '</a>';
@@ -131,9 +131,10 @@
 
   function updateProgressPill() {
     var progress = getProgress();
-    var done = modules.filter(function (m) { return progress[m.id]; }).length;
+    var courseMods = modules.filter(function (m) { return !m.isRef; });
+    var done = courseMods.filter(function (m) { return progress[m.id]; }).length;
     document.getElementById('progress-pill').innerHTML =
-      '<span class="pill-dot"></span>' + done + ' / ' + modules.length + ' modules';
+      '<span class="pill-dot"></span>' + done + ' / ' + courseMods.length + ' modules';
   }
 
   function setActiveNav(route) {
@@ -225,7 +226,9 @@
       return;
     }
 
-    breadcrumb.textContent = 'Module ' + String(mod.num).padStart(2, '0') + ' / ' + mod.title;
+    breadcrumb.textContent = mod.isRef
+      ? ('Reference / ' + mod.title)
+      : ('Module ' + String(mod.num).padStart(2, '0') + ' / ' + mod.title);
     view.innerHTML = '';
 
     if (mod.status === 'ready' && CL.widgets[mod.id]) {

@@ -31,7 +31,9 @@
     { id: 'compress', num: 11, title: 'Compression', kicker: 'Layer 9', status: 'ready',
       teaser: 'What bit depth, color resolution (4:2:0 vs 4:4:4), and JPEG/video block math (DCT) discard to shrink files.' },
     { id: 'recap', num: 12, title: 'Recap', kicker: 'Review · Quiz', status: 'ready',
-      teaser: '36 visual questions across every stage of the pipeline, with step-by-step explanations.' }
+      teaser: '36 visual questions across every stage of the pipeline, with step-by-step explanations.' },
+    { id: 'lut', num: 13, numLabel: 'LUT', isRef: true, title: 'LUTs (1D, 3D & Shapers)', kicker: 'Reference · Tools & Formats', status: 'ready',
+      teaser: 'What 1D vs. 3D .cube files store, why Show LUTs feel like RRT+ODT, and how Log Shaper Sandwiches work inside linear Nuke comps.' }
   ];
 
   var groups = [
@@ -39,6 +41,7 @@
     { label: 'Foundations', ids: ['light', 'vision', 'transfer', 'spaces'] },
     { label: 'The ACES pipeline', ids: ['two-axes', 'ocio', 'tonemap', 'odt', 'grade'] },
     { label: 'Capture & delivery', ids: ['sensor', 'compress'] },
+    { label: 'Reference', ids: ['lut'] },
     { label: 'Review', ids: ['recap'] }
   ];
 
@@ -741,6 +744,53 @@
       kicker: 'Review · Quiz',
       lede: 'Thirty-six visual questions across all twelve layers—from physical photons and camera sensors to OCIO, RRT tone mapping, ODT display adaptation, and delivery codecs. Every answer shows a plain-English explanation.',
       oneSentence: 'If you can name what a color number represents at any stage and why the next step converts it, you can diagnose any pipeline issue.'
+    },
+
+    lut: {
+      title: 'LUTs (1D, 3D & Shapers)',
+      kicker: 'Reference · Tools & Formats',
+      lede: 'A Look-Up Table (LUT) is not a specific pipeline stage—it is a portable table format (.cube / .3dl) that can store a 1D curve, a creative 3D Show Look, or a full legacy display transform. Because .cube tables only accept 0.0 to 1.0 inputs, linear HDR VFX scenes need a Log Shaper Sandwich.',
+      oneSentence: 'A LUT is just a [0..1] lookup table format: 1D bends brightness per channel, 3D twists hue/saturation cross-channels, and a temporary Log Shaper lets linear Nuke comps use a 3D LUT without clipping >1.0 highlights or leaving scene-linear space.',
+      tryThis: [
+        'Compare <strong>1D Curve (33×1)</strong> against <strong>3D LMT (17×17×17)</strong> in the right-hand cube graph: notice how 1D stays a single per-channel curve, while 3D warps the color lattice across Red, Green, and Blue (drag the <strong>B slice</strong> slider!).',
+        'Select <strong>Hot Window [16, 12, 8]</strong> and toggle <strong>Domain Feed</strong> from <strong>Log Shaper (ACEScct)</strong> to <strong>Raw Linear Direct</strong>: watch the window slam against the red <code>DOMAIN_MAX = 1.0</code> wall and flatten white!',
+        'Click <strong>3D Display LUT (2383)</strong> and check <strong>3 · Node OUT</strong>: notice a traditional Kodak 2383-style LUT already bakes RRT + ODT inside, turning pixels display-referred—unlike an ACES LMT which exits back to linear ACEScg.'
+      ],
+      quiz: [
+        {
+          q: 'Why can a 3D LUT apply teal-and-orange split toning or shift foliage greens toward emerald, while a 1D LUT cannot?',
+          a: 'A 1D LUT processes R, G, and B channels independently along one curve. A 3D LUT indexes all three RGB values together in a 3D lattice, allowing cross-channel hue and saturation bends.'
+        },
+        {
+          q: 'If Nuke composites in scene-linear ACEScg, why doesn’t wrapping an LMT .cube LUT in ACEScct log break linear compositing?',
+          a: 'Because the Log Shaper is a tight temporary sandwich inside one node or the Viewer IP (ACEScg → ACEScct → 3D .cube → back to linear ACEScg). Pixels leave the node scene-linear again with HDR highlights intact, and compositing ops stay purely linear.'
+        },
+        {
+          q: 'Why did classic on-set "Show LUTs" (like Kodak 2383 LUTs) feel identical to an ACES RRT + ODT?',
+          a: 'Because pre-ACES Show LUTs baked creative look, highlight shoulder compression (RRT-like), and monitor gamma (ODT-like) together into one Log → Rec.709 .cube file.'
+        }
+      ],
+      deep: [
+        {
+          tag: 'Math', title: '1D LUTs vs. 3D LUTs & Trilinear Interpolation',
+          body: 'Open any .cube file in a text editor and you will see plain numbers between DOMAIN_MIN 0.0 and DOMAIN_MAX 1.0. A 1D LUT (e.g., LUT_1D_SIZE 1024) stores one list of outputs mapping brightness per channel—compact and razor-sharp for transfer curves like Log-to-Linear, but blind to interactions between channels.\n\nA 3D LUT (typically LUT_3D_SIZE 33, storing 33×33×33 = 35,937 RGB triplets) defines a full 3D color cube. Because a 3D grid only samples 33 steps along each axis, GPU and OCIO processors smoothly blend between the 8 surrounding lattice corners using trilinear (or tetrahedral) interpolation.',
+          action: { id: 'compare-1d-3d', label: 'Explore 3D Lattice Slice in lab ↑' },
+          check: { q: 'How many RGB triplets does a standard 33-point 3D .cube LUT store, and how are in-between colors computed?', a: '33 × 33 × 33 = 35,937 triplets; in-between RGB colors are smoothly blended between neighboring grid corners via trilinear or tetrahedral interpolation.' }
+        },
+        {
+          tag: 'Math', title: 'Why a Log-Wrapped LMT Still Preserves Linear Compositing in Nuke',
+          body: 'Artists often ask: if Nuke composites in scene-linear ACEScg, why do we wrap a 3D Show Look LUT in log (ACEScct)? Doesn’t that force compositing into log?\n\nNo! Every .cube file has a finite [0.0 .. 1.0] box—so feeding raw scene-linear window light [16, 12, 8] directly clips everything above 1.0 flat against DOMAIN_MAX. Instead, OCIO’s LookTransform / OCIOLookTransform runs a fast round-trip Shaper Sandwich inside one single operation: Linear ACEScg → ACEScct log (where [16] fits neatly at ~0.78) → 3D .cube → right back to Linear ACEScg!\n\nEven better: in VFX compositing you usually keep that Shaper Sandwich on your Viewer (Nuke IP / Viewing Process) or only on outbound .mov Review Dailies, leaving your Blurs, Glows, Merges, and DI .exr output 100% pure scene-linear ACEScg.',
+          figure: { id: 'shaper', caption: 'Inside Nuke: the Log Shaper Sandwich enters and exits in unbounded linear ACEScg so Blurs, Merges, and HDR stops stay intact.' },
+          action: { id: 'clip-vs-shaper', label: 'Test HDR Clip vs. Shaper in lab ↑' },
+          check: { q: 'What happens if you plug a [0..1] 3D Look .cube straight into linear ACEScg in Nuke without a Log Shaper wrapper?', a: 'All scene highlights above 1.0 slam against DOMAIN_MAX = 1.0 and clip irreversibly, while mid-gray 0.18 falls too low in a table calibrated for log (~0.41).' }
+        },
+        {
+          tag: 'On set', title: 'Why Legacy "Show LUTs" (2383) Felt Like RRT + ODT—and Where Modern LMTs Differ',
+          body: 'Before ACES standardized IDT / RRT / ODT, colorists handed onset DITs and VFX teams a single monolithic .cube file (often modeling Kodak 2383 film print stock on Rec.709). Because that single file combined color grading, a filmic S-curve shoulder, and Rec.709 monitor gamma into one Log → Display bake, toggling "the LUT" on felt identical to turning on ACES RRT + ODT.\n\nThe trap of a monolithic Show LUT is that it locks you permanently into SDR Rec.709 display space. Modern ACES separates the Look (an LMT wrapped in a Log Shaper before the RRT) from the RRT + hardware ODT, so the exact same creative look automatically adapts to SDR web, P3 cinema, and 1,000-nit HDR10.',
+          action: { id: 'show-2383', label: 'Load 3D Display LUT (2383) in lab ↑' },
+          check: { q: 'Why should an artist never bake a Kodak 2383-style Display LUT into EXR plates heading to DI grading?', a: 'Because Display Print LUTs already bake tone compression (RRT) and Rec.709 display encoding into [0..1], destroying HDR scene headroom and locking DI out of clean grading.' }
+        }
+      ]
     }
   };
 

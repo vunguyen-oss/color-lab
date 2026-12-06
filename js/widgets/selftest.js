@@ -310,6 +310,17 @@
     add(odtSec, 'ODT PQ 1,000 nit hot window in [0.74, 0.76]', pqH > 0.74 && pqH < 0.76, true, 0);
     add(odtSec, 'Bypass RRT clips HDR highlights at 1.0', C.rrt([16, 12, 8], 'bypass'), [1, 1, 1], 1e-12);
 
+    var lutSec = section('LUTs (1D, 3D & Shaper Sandwich)', '1D channel independence, 3D cube trilinear interpolation, and log-shaper HDR preservation.');
+    add(lutSec, '1D S-contrast anchors 18% gray in ACEScct round-trip',
+      C.lut.eval([0.18, 0.18, 0.18], { presetId: 'oned_contrast', wrapMode: 'shaper' }).compOut,
+      [0.18, 0.18, 0.18], 1e-3);
+    var lmtS = C.lut.sample('lmt_show', [0.22, 0.22, 0.22]);
+    add(lutSec, '3D Show Look cools shadows (B > R)', lmtS[2] > lmtS[0], true, 0);
+    var lw = C.lut.eval([16, 12, 8], { presetId: 'lmt_show', wrapMode: 'shaper' });
+    var lc = C.lut.eval([16, 12, 8], { presetId: 'lmt_show', wrapMode: 'clip' });
+    add(lutSec, 'Log Shaper Sandwich returns unbounded HDR comp pixels', !lw.clipped && lw.compOut[0] > 8.0, true, 0);
+    add(lutSec, 'Raw Linear Direct clips highlights at cube ceiling 1.0', lc.clipped && lc.lutIn[0] === 1.0, true, 0);
+
     var deep = section('Go deeper cards', 'Every teaching module carries optional depth; figures, checks and copy resolve.');
     var teach = ['pipeline', 'light', 'vision', 'transfer', 'spaces', 'two-axes', 'ocio', 'tonemap', 'odt', 'grade', 'sensor', 'compress'];
     var figReg = (CL.deep && CL.deep.figures) || {};

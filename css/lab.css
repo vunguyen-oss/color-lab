@@ -243,8 +243,8 @@ code {
   font-family: var(--mono);
   font-size: 10px;
   color: var(--faint);
-  width: 18px;
-  flex: 0 0 18px;
+  width: 24px;
+  flex: 0 0 24px;
 }
 
 .nav-title { font-size: 13.5px; flex: 1; }
@@ -2521,6 +2521,63 @@ input[type="range"]::-moz-range-thumb {
   font-size: 13px;
 }
 
+/* ---- LUT Lab (Reference Section) --------------------------------------- */
+
+.lut-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.lut-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  gap: 14px;
+  align-items: stretch;
+  margin-bottom: 14px;
+}
+
+.lut-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lut-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lut-cube-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 15, 0.65);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lut-cube-box b { color: var(--accent); font-weight: 500; }
+.lut-cube-box em { font-style: normal; color: var(--amber); }
+
+.lut-steps-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
 /* ---- Gamma Power Curve Lab & Big-Picture Overview (Module 03) ---------- */
 
 .tf-overview {
@@ -3260,6 +3317,8 @@ input[type="range"]::-moz-range-thumb {
   .odt-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .odt-stages { grid-template-columns: 1fr; }
   .odt-arrow { display: none; }
+  .lut-main-grid { grid-template-columns: 1fr; }
+  .lut-steps-4 { grid-template-columns: 1fr; }
   .tf-overview { grid-template-columns: 1fr; }
   .gamma-layout { grid-template-columns: 1fr; }
   .pipe-file-examples { grid-template-columns: 1fr; }
